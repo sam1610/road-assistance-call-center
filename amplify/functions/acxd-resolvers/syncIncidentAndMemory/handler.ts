@@ -99,7 +99,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
 
   const safePlateNumber  = normaliseString(plateNumber,  'UNKNOWN');
   const safeIncidentType = normaliseString(incidentType, 'UNKNOWN');
-  const safeGeohash      = normaliseString(locationGeohash, 'thev0z');
+  const safeGeohash      = normaliseString(locationGeohash, 'LOCATION_REQUIRED');
   const safeLanguage     = normaliseString(languagePreference, 'en');
 
   let safeDescription = normaliseString(incidentDescription, 'None provided');

@@ -49,7 +49,7 @@ export const handler: AppSyncResolverHandler<
   const { incidentId, locationGeohash } = args;
 
   // Safety check: ensure required parameters exist before executing math
-  if (!incidentId || !locationGeohash) {
+  if (!incidentId || !locationGeohash || locationGeohash === 'LOCATION_REQUIRED') {
     console.error('Missing required args. Received:', args);
     return { 
       truckId: null, 
