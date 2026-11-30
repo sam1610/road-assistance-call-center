@@ -24,7 +24,7 @@ const client = generateClient<Schema>({
 const RECORD_SELECTION_SET = [
   'PK', 'SK', 'entityType', 'data', 'status', 'recordCreatedAt',
   'incidentType', 'llmChatSummary', 'sentimentLabel', 'sentimentScore',
-  'agentCoreActorIdCustomer', 'agentCoreActorIdVehicle', 'GSI3PK', 'GSI3SK',
+  'agentCoreActorIdCustomer', 'agentCoreActorIdVehicle', 'GSI3PK', 'GSI3SK', 'incidentPlate', 'incidentType', 'locationGeohash', 'customerPhone', 'languagePreference',
 ] as const;
 
 type PersonaTab = 'CUSTOMER' | 'DRIVER' | 'ADMIN';
@@ -220,6 +220,22 @@ export default function App() {
         }
 
         const incId = parsedData.incidentId || item.PK.replace('INC#', '');
+        // Resolve assignedTruckId: GSI3PK = "TRUCK#TRUCK-BHR-03" is the most reliable
+        // source because it's updated atomically by confirmDispatchAndGeofence.
+        // Fall back to blob then candidateTruckId.
+        const gsi3Truck = (item.GSI3PK || '').replace('TRUCK#', '');
+        const resolvedTruck =
+          gsi3Truck ||
+          parsedData.assignedTruckId ||
+          parsedData.candidateTruckId ||
+          'UNASSIGNED';
+        // Resolve incidentStatus: top-level `status` is the authoritative field
+        // updated by wrapUpIncidentAnalytics (sets RESOLVED) and other handlers.
+        // parsedData.incidentStatus inside the blob may be stale.
+        const resolvedStatus =
+          (item.status as string) ||
+          parsedData.incidentStatus ||
+          'OPEN';
         return {
           PK: item.PK,
           SK: item.SK,
@@ -229,19 +245,26 @@ export default function App() {
             (item.agentCoreActorIdCustomer || '').replace('CUST#', '') ||
             customerPhone,
           carPlate:
+            (item.incidentPlate as string) ||
+            parsedData.incidentPlate ||
             parsedData.carPlate ||
             (item.agentCoreActorIdVehicle || '').replace('VEH#', '') ||
             'BHR-1001',
-          incidentType: parsedData.incidentType || 'FLAT_TIRE',
-          locationGeohash: parsedData.locationGeohash || 'thev0z',
-          assignedTruckId:
-            parsedData.assignedTruckId || parsedData.candidateTruckId || 'UNASSIGNED',
+          incidentType:
+            (item.incidentType as string) ||
+            parsedData.incidentType ||
+            'FLAT_TIRE',
+          locationGeohash:
+            (item.locationGeohash as string) ||
+            parsedData.locationGeohash ||
+            'thev0z',
+          assignedTruckId: resolvedTruck,
           candidateTruckId: parsedData.candidateTruckId || '',
           estimatedArrivalMinutes: parsedData.estimatedArrivalMinutes ?? 4,
-          incidentStatus: parsedData.incidentStatus || 'OPEN',
+          incidentStatus: resolvedStatus,
           geofenceStatus: parsedData.geofenceStatus || 'PENDING',
           llmChatSummary:
-            item.llmChatSummary ||
+            (item.llmChatSummary as string) ||
             parsedData.llmChatSummary ||
             'AI Agent triage in progress...',
           sentimentLabel:
@@ -249,8 +272,8 @@ export default function App() {
           sentimentScore: item.sentimentScore ?? parsedData.sentimentScore ?? 0.78,
           channelType: parsedData.channelType || 'WEBRTC',
           updatedAt:
-            parsedData.dispatchTimestamp ||
             item.updatedAt ||
+            parsedData.dispatchTimestamp ||
             item.createdAt ||
             new Date().toISOString(),
         };

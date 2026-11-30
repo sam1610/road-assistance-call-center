@@ -59,7 +59,7 @@ function makeTruckMarkerEl(status: string): HTMLDivElement {
   const colour = status === 'AVAILABLE' ? '#22c55e' : status === 'DISPATCHED' ? '#FF9900' : '#94a3b8'; // Amazon Orange for dispatched
   const wrapper = document.createElement('div');
   wrapper.title = status;
-  wrapper.style.cssText = 'pointer-events:auto;cursor:grab;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));';
+  wrapper.style.cssText = 'pointer-events:auto;cursor:grab;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));width:44px;height:28px;';
   wrapper.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="28" viewBox="0 0 44 28" style="pointer-events:none;display:block;">
     <rect x="10" y="6"  width="24" height="14" rx="2" fill="${colour}"/>
     <rect x="30" y="8"  width="10" height="10" rx="2" fill="${colour}"/>
@@ -300,7 +300,7 @@ export default function TruckMap({ className, customerLat, customerLng, onLocate
             Status:&nbsp;<strong style="color:${operationalStatus === 'AVAILABLE' ? '#16a34a' : operationalStatus === 'DISPATCHED' ? '#FF9900' : '#64748b'}">${operationalStatus}</strong><br/>
             <span style="color:#94a3b8;font-size:10px">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
           </div>`;
-        const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+        const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
           .setLngLat(lngLat)
           .setPopup(new maplibregl.Popup({ offset: 25, closeButton: false }).setHTML(popupHtml(currentLat, currentLong)))
           .addTo(map);
