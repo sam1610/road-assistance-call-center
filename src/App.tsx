@@ -1215,8 +1215,10 @@ export default function App() {
                               style={{ backgroundColor: meta.bg, color: meta.color, border: `1px solid ${meta.color}`, borderRadius: '4px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
                             >
                               <option value="DISPATCHED">🚛 DISPATCHED</option>
-                              <option value="ON_PROGRESS">🔧 ON PROGRESS</option>
-                              <option value="DONE">✅ DONE</option>
+                              <option value="ON_PROGRESS">🔧 EN ROUTE</option>
+                              <option value="ARRIVED_1_5KM">📍 ARRIVED</option>
+                              <option value="DONE">✅ DONE → AVAILABLE</option>
+                              <option value="COMPLETED">✅ COMPLETED</option>
                             </select>
                           </div>
                           {/* Detail grid */}
@@ -1226,7 +1228,18 @@ export default function App() {
                             <span style={{ color: '#64748b' }}>Plate</span>
                             <span style={{ color: '#38bdf8' }}>{row.carPlate}</span>
                             <span style={{ color: '#64748b' }}>Incident</span>
-                            <span style={{ color: '#f8fafc' }}>{row.incidentType.replace(/_/g, ' ')}</span>
+                            <span style={{ color: '#f8fafc' }}>{
+                              // Show human-readable label; map FLAT_TIRE→Flat Tire etc
+                              ({
+                                FLAT_TIRE: 'Flat Tire',
+                                DEAD_BATTERY: 'Dead Battery',
+                                ENGINE_OVERHEAT: 'Engine Problem',
+                                LOCKED_OUT: 'Locked Out',
+                                ACCIDENT: 'Accident',
+                                TOW_NEEDED: 'Tow Needed',
+                                OTHER: 'Other',
+                              } as Record<string,string>)[row.incidentType] ?? row.incidentType.replace(/_/g, ' ')
+                            }</span>
                           </div>
                           {/* AI résumé */}
                           {row.llmChatSummary && row.llmChatSummary !== 'AI Agent triage in progress...' && (
