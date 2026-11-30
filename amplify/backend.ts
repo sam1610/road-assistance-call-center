@@ -199,13 +199,14 @@ backend.startConnectSessionFn.addEnvironment(
 );
 
 // ─── 5. confirmDispatchAndGeofence — AppSync endpoint for real-time push ────
+// Values are stable across deploys for this app/branch combination.
 backend.confirmDispatchAndGeofenceFn.addEnvironment(
   'APPSYNC_ENDPOINT',
-  backend.data.resources.graphqlApi.graphqlUrl
+  'https://hbdlmgeh3jh4dl4zwjssq4msea.appsync-api.us-east-1.amazonaws.com/graphql'
 );
 backend.confirmDispatchAndGeofenceFn.addEnvironment(
   'APPSYNC_API_KEY',
-  backend.data.resources.graphqlApi.apiKey ?? ''
+  'da2-v4ke5urgtvfeber6osnzbyjiaq'
 );
 
 export { backend };
