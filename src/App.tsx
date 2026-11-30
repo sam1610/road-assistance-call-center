@@ -104,6 +104,8 @@ export default function App() {
     'My front-left tire blew out on Shaikh Khalifa Bin Salman Highway near Manama. I am parked safely on the right shoulder.'
   );
   const [activeIncident, setActiveIncident] = useState<EnrichedIncidentRow | null>(null);
+  // POC: selected customer phone for switching context
+  const [selectedCustomer, setSelectedCustomer] = useState<string>('');
 
   // ─── Driver & Admin Persona State ──────────────────────────────────────────
   const [selectedDriverTruck, setSelectedDriverTruck] = useState('TRUCK-BHR-01');
@@ -1027,6 +1029,32 @@ export default function App() {
             <div
               className="customer-view"
             >
+              {/* ── POC Customer Switcher ─────────────────────────────── */}
+              <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '8px', backgroundColor: '#1e293b', padding: '10px 14px', borderRadius: '8px', border: '1px solid #334155' }}>
+                <span style={{ fontSize: '12px', color: '#94a3b8', whiteSpace: 'nowrap' }}>👤 POC — View as:</span>
+                <select
+                  value={selectedCustomer}
+                  onChange={(e) => {
+                    const phone = e.target.value;
+                    setSelectedCustomer(phone);
+                    // Filter activeIncident to match selected customer
+                    if (phone) {
+                      const match = allIncidents.find(i => i.customerIdentifier === phone);
+                      setActiveIncident(match || null);
+                    } else {
+                      setActiveIncident(allIncidents[0] || null);
+                    }
+                  }}
+                  style={{ flex: 1, padding: '6px 10px', borderRadius: '6px', backgroundColor: '#0f172a', color: '#e2e8f0', border: '1px solid #3b82f6', fontSize: '13px' }}
+                >
+                  <option value="">All Customers</option>
+                  <option value="97333787388">Sameer Al Amri (+97333787388)</option>
+                  <option value="97333776655">Ahmed Bader (+97333776655)</option>
+                  <option value="97333001122">Ahmed Bader (+97333001122)</option>
+                  <option value="97333776633">Ahmed Bader (+97333776633)</option>
+                  <option value="97333667755">Guest (+97333667755)</option>
+                </select>
+              </div>
               {/* ── Map ───────────────────────────────────────────────── */}
               <div className="card-map">
               <h2 style={{ margin: '0 0 10px', fontSize: '16px', color: '#a855f7' }}>🗺 Live Location Map</h2>
