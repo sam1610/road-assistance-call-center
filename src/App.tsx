@@ -287,7 +287,13 @@ export default function App() {
           sentimentLabel:
             (item.sentimentLabel as any) || parsedData.sentimentLabel || 'NEUTRAL',
           sentimentScore: item.sentimentScore ?? parsedData.sentimentScore ?? 0.78,
-          channelType: parsedData.channelType || 'WEBRTC',
+          channelType: (() => {
+            const ch = parsedData.channelType || parsedData.channel || 'CHAT';
+            // Legacy records stored 'WEBRTC' for all sessions; normalise to CHAT
+            // when there's no voice indicator (voicePhoneNumber empty means chat)
+            if (ch === 'WEBRTC' && !parsedData.voicePhoneNumber) return 'CHAT';
+            return ch;
+          })(),
           driverName:  parsedData.driverName  ?? null,
           driverPhone: parsedData.driverPhone ?? null,
           updatedAt:
@@ -858,6 +864,7 @@ export default function App() {
   const driverStatusMeta: Record<string, { color: string; bg: string }> = {
     DISPATCHED:         { color: '#fbbf24', bg: '#451a03' },
     ON_PROGRESS:        { color: '#38bdf8', bg: '#0c1a2e' },
+    ARRIVED_1_5KM:      { color: '#a78bfa', bg: '#1e1b4b' },
     DONE:               { color: '#4ade80', bg: '#052e16' },
     COMPLETED:          { color: '#4ade80', bg: '#052e16' },
     ESCALATED_TO_HUMAN: { color: '#f87171', bg: '#450a0a' },
