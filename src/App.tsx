@@ -1005,31 +1005,34 @@ export default function App() {
               >
                 🎧 3. Call Center Admin ({allIncidents.length})
               </button>
-              {/* POC Customer Switcher */}
-              {activePersona === 'CUSTOMER' && (
-                <select
-                  value={selectedCustomer}
-                  onChange={(e) => {
-                    const phone = e.target.value;
-                    setSelectedCustomer(phone);
-                    if (phone) {
-                      const match = allIncidents.find(i => i.customerIdentifier === phone);
-                      setActiveIncident(match || null);
-                    } else {
-                      setActiveIncident(allIncidents[0] || null);
-                    }
-                  }}
-                  style={{ padding: '6px 10px', borderRadius: '6px', backgroundColor: '#1e293b', color: '#e2e8f0', border: '1px solid #3b82f6', fontSize: '12px', maxWidth: '210px', cursor: 'pointer' }}
-                  title="POC: Switch customer view"
-                >
-                  <option value="">👤 All Customers</option>
-                  <option value="97333787388">Sameer Al Amri (+97333787388)</option>
-                  <option value="97333776655">Ahmed Bader (+97333776655)</option>
-                  <option value="97333001122">Ahmed Bader (+97333001122)</option>
-                  <option value="97333776633">Ahmed Bader (+97333776633)</option>
-                  <option value="97333667755">Guest (+97333667755)</option>
-                </select>
-              )}
+              {/* POC Customer Switcher — distinct customers from incidents table */}
+              {activePersona === 'CUSTOMER' && (() => {
+                const seen = new Set<string>();
+                const customers = allIncidents.filter(i =>
+                  i.customerIdentifier && !seen.has(i.customerIdentifier) && !!seen.add(i.customerIdentifier)
+                );
+                if (customers.length === 0) return null;
+                // Auto-select first customer when list loads and nothing selected
+                const effectiveCustomer = selectedCustomer || customers[0]?.customerIdentifier || '';
+                return (
+                  <select
+                    value={effectiveCustomer}
+                    onChange={(e) => {
+                      setSelectedCustomer(e.target.value);
+                      const inc = allIncidents.find(i => i.customerIdentifier === e.target.value);
+                      setActiveIncident(inc || null);
+                    }}
+                    style={{ padding: '6px 10px', borderRadius: '6px', backgroundColor: '#1e293b', color: '#e2e8f0', border: '1px solid #3b82f6', fontSize: '12px', maxWidth: '220px', cursor: 'pointer' }}
+                    title="Select customer"
+                  >
+                    {customers.map(c => (
+                      <option key={c.customerIdentifier} value={c.customerIdentifier}>
+                        👤 +{c.customerIdentifier}
+                      </option>
+                    ))}
+                  </select>
+                );
+              })()}
               <button
                 onClick={signOut}
                 style={{
@@ -1126,44 +1129,52 @@ export default function App() {
             <div className="card-tracker">
               <h2 style={{ marginTop: 0, fontSize: '15px', color: '#a855f7', marginBottom: '10px' }}>📡 Live Tracker & AI Summary</h2>
             {activeIncident ? (
-              <div
-                style={{
-                  backgroundColor: '#0f172a',
-                  padding: '16px',
-                  borderRadius: '8px',
-                  fontSize: '14px',
-                  lineHeight: '1.7',
-                }}
-              >
-                <div>
-                  <strong>Incident ID:</strong>{' '}
-                  <code>{activeIncident.incidentId}</code>
+              <div style={{ backgroundColor: '#0f172a', padding: '14px', borderRadius: '8px', fontSize: '13px', lineHeight: '1.9' }}>
+                {/* Timestamp */}
+                <div style={{ color: '#475569', fontSize: '11px', marginBottom: '8px' }}>
+                  🕐 {new Date(activeIncident.updatedAt).toLocaleString()}
                 </div>
+                {/* Status */}
                 <div>
-                  <strong>Status:</strong>{' '}
-                  <span
-                    style={{
-                      color:
-                        activeIncident.incidentStatus === 'ESCALATED_TO_HUMAN'
-                          ? '#f87171'
-                          : '#4ade80',
-                      fontWeight: 700,
-                    }}
-                  >
+                  <span style={{ color: '#94a3b8' }}>Status: </span>
+                  <strong style={{ color: activeIncident.incidentStatus === 'RESOLVED' ? '#4ade80' : activeIncident.incidentStatus === 'DISPATCHED' ? '#fbbf24' : activeIncident.incidentStatus === 'ESCALATED_TO_HUMAN' ? '#f87171' : '#e2e8f0' }}>
                     {activeIncident.incidentStatus}
-                  </span>
+                  </strong>
                 </div>
+                {/* Location */}
                 <div>
-                  <strong>Truck:</strong>{' '}
-                  <span style={{ color: '#38bdf8', fontWeight: 700 }}>
-                    {activeIncident.assignedTruckId}
-                  </span>
+                  <span style={{ color: '#94a3b8' }}>Location: </span>
+                  <code style={{ color: '#4ade80', fontSize: '12px' }}>{activeIncident.locationGeohash}</code>
                 </div>
-                <div>
-                  <strong>ETA:</strong>{' '}
-                  <span style={{ color: '#4ade80', fontWeight: 700 }}>
-                    {activeIncident.estimatedArrivalMinutes} min
-                  </span>
+                {/* Truck */}
+                {activeIncident.assignedTruckId !== 'UNASSIGNED' && (
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Truck: </span>
+                    <strong style={{ color: '#38bdf8' }}>{activeIncident.assignedTruckId}</strong>
+                    <span style={{ color: '#475569' }}> · ETA {activeIncident.estimatedArrivalMinutes} min</span>
+                  </div>
+                )}
+                {/* Driver Name */}
+                {activeIncident.driverName && (
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Driver: </span>
+                    <strong style={{ color: '#f8fafc' }}>{activeIncident.driverName}</strong>
+                  </div>
+                )}
+                {/* Driver Phone — clickable */}
+                {activeIncident.driverPhone && (
+                  <div>
+                    <span style={{ color: '#94a3b8' }}>Phone: </span>
+                    <a href={`tel:${activeIncident.driverPhone}`} style={{ color: '#4ade80', fontWeight: 700, textDecoration: 'none' }}>
+                      📞 {activeIncident.driverPhone}
+                    </a>
+                  </div>
+                )}
+                {/* Incident type */}
+                <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #1e293b' }}>
+                  <span style={{ color: '#94a3b8' }}>Incident: </span>
+                  <span style={{ color: '#e2e8f0' }}>{activeIncident.incidentType.replace(/_/g,' ')}</span>
+                  <span style={{ color: '#475569' }}> · {activeIncident.carPlate}</span>
                 </div>
               </div>
             ) : (
