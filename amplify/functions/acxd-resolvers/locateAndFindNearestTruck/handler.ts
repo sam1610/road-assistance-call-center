@@ -157,8 +157,9 @@ export const handler: AppSyncResolverHandler<
     })
   );
   
-  const existingData = existingRecord.Item?.data 
-    ? JSON.parse(existingRecord.Item.data) 
+  const rawExistingData = existingRecord.Item?.data;
+  const existingData = rawExistingData
+    ? (typeof rawExistingData === 'string' ? JSON.parse(rawExistingData) : rawExistingData)
     : {};
 
   const mergedData = {
