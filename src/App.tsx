@@ -193,8 +193,12 @@ export default function App() {
             { entityType: 'INCIDENT_METADATA' },
             { authMode: 'apiKey', sortDirection: 'DESC', limit: 200, selectionSet: RECORD_SELECTION_SET }
           )
-          .catch(() => ({ data: [] }));
-        incidentItems = gsi7Res.data ?? [];
+          .catch((e: any) => { console.warn('[fetchIncidents] GSI7 error:', e); return { data: [] }; });
+        if (gsi7Res.errors?.length) {
+          console.warn('[fetchIncidents] GSI7 GraphQL errors:', gsi7Res.errors);
+          addLog(`fetchIncidents GSI7 error: ${gsi7Res.errors[0]?.message}`);
+        }
+        incidentItems = (gsi7Res.data ?? []).filter((x: any) => x != null);
       } catch { incidentItems = []; }
 
       // Fallback: GSI4 parallel queries for pre-migration records
@@ -257,10 +261,17 @@ export default function App() {
             parsedData.carPlate ||
             (item.agentCoreActorIdVehicle || '').replace('VEH#', '') ||
             'BHR-1001',
-          incidentType:
-            (item.incidentType as string) ||
-            parsedData.incidentType ||
-            'FLAT_TIRE',
+          incidentType: (() => {
+            const raw = (item.incidentType as string) || parsedData.incidentType || 'FLAT_TIRE';
+            // Normalize legacy human-readable values to enum
+            const MAP: Record<string,string> = {
+              'flat tyre': 'FLAT_TIRE', 'flat tire': 'FLAT_TIRE',
+              'dead battery': 'DEAD_BATTERY', 'accident': 'ACCIDENT',
+              'other': 'OTHER', 'tow needed': 'TOW_NEEDED',
+              'engine overheat': 'ENGINE_OVERHEAT', 'locked out': 'LOCKED_OUT',
+            };
+            return MAP[raw.toLowerCase()] ?? raw;
+          })(),
           locationGeohash:
             parsedData.locationGeohash ||
             'thev0z',
@@ -313,14 +324,24 @@ export default function App() {
     fetchIncidents();
   }, [fetchIncidents]);
 
-  // ─── Real-Time Subscription for Live Sync Across All 3 Personas ────────────
-  // Subscribe to ALL live updates (no incidentId filter) so the customer UI
-  // updates immediately when the AI pipeline dispatches a truck — even before
-  // the first poll cycle completes.
+  // Fast poll every 5s while customer view is active and no incident loaded yet.
+  // Stops after 60s to avoid unnecessary traffic once incident is known.
   useEffect(() => {
+    if (activePersona !== 'CUSTOMER') return;
+    if (activeIncident) return; // stop fast poll once we have data
+    const t = setInterval(() => fetchIncidents(), 5000);
+    const stop = setTimeout(() => clearInterval(t), 60000);
+    return () => { clearInterval(t); clearTimeout(stop); };
+  }, [activePersona, activeIncident, fetchIncidents]);
+
+  // ─── Real-Time Subscription for Live Sync Across All 3 Personas ────────────
+  // Subscribes when an incidentId is known. A fast 5-second poll covers the
+  // window before the first incident is created.
+  useEffect(() => {
+    if (!activeIncident?.incidentId) return;
     const sub = client.subscriptions
       .onIncidentLiveUpdate(
-        { incidentId: activeIncident?.incidentId || '__all__' },
+        { incidentId: activeIncident.incidentId },
         { authMode: 'apiKey' }
       )
       .subscribe({
@@ -329,7 +350,6 @@ export default function App() {
             `LIVE SYNC -> Incident ${evt?.incidentId} | Status: ${evt?.incidentStatus} | ETA: ${evt?.etaMinutes}m`
           );
           fetchIncidents();
-          // Trigger immediate map repaint when dispatch status changes
           if (evt?.incidentStatus === 'DISPATCHED' || evt?.incidentStatus === 'RESOLVED') {
             setMapRefreshKey(k => k + 1);
           }
