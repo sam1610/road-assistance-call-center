@@ -162,7 +162,8 @@ export const handler: AppSyncResolverHandler<
     ? (typeof rawExistingData === 'string' ? JSON.parse(rawExistingData) : rawExistingData)
     : {};
 
-  const mergedData = {
+  // mergedData is finalized after driver profile fetch below
+  const mergedDataBase = {
     ...existingData, // Keep customer phone, plate number, payment status
     customerLat,
     customerLong,
@@ -171,9 +172,6 @@ export const handler: AppSyncResolverHandler<
     estimatedArrivalMinutes: etaMinutes,
     dispatchStatus: 'TRUCK_ASSIGNED',
     truckType,
-    // Store driver details so Customer UI can display them without extra lookups
-    driverName:  driverName  ?? existingData.driverName  ?? null,
-    driverPhone: driverPhone ?? existingData.driverPhone ?? null,
   };
 
   // Write GSI3PK/GSI3SK so the driver can query their candidate missions immediately.
@@ -226,6 +224,13 @@ export const handler: AppSyncResolverHandler<
   } catch (err) {
     console.warn('[locateAndFindNearestTruck] Could not fetch truck profile:', err);
   }
+
+  // Now that driver details are available, finalize the merged data blob
+  const mergedData = {
+    ...mergedDataBase,
+    driverName:  driverName  ?? existingData.driverName  ?? null,
+    driverPhone: driverPhone ?? existingData.driverPhone ?? null,
+  };
 
   console.log(`[locateAndFindNearestTruck] Winner: ${truckId} | ETA: ${etaMinutes}min | Driver: ${driverName} | Phone: ${driverPhone}`);
 
