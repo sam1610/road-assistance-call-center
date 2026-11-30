@@ -244,5 +244,30 @@ export const handler: AppSyncResolverHandler<
     })
   );
 
+  // Push real-time update to subscribed clients (customer UI, admin, driver)
+  const APPSYNC_URL = process.env.APPSYNC_ENDPOINT;
+  const APPSYNC_KEY = process.env.APPSYNC_API_KEY;
+  if (APPSYNC_URL && APPSYNC_KEY) {
+    try {
+      await fetch(APPSYNC_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
+        body: JSON.stringify({
+          query: `mutation Pub($incidentId:String!,$status:String!,$geohash:String,$eta:Int){
+            publishIncidentLiveUpdate(incidentId:$incidentId,incidentStatus:$status,truckLocationGeohash:$geohash,etaMinutes:$eta){incidentId}
+          }`,
+          variables: {
+            incidentId,
+            status: 'DISPATCHED',
+            geohash: incData.locationGeohash || '',
+            eta: incData.estimatedArrivalMinutes ?? 10,
+          },
+        }),
+      });
+    } catch (err) {
+      console.warn('[confirmDispatchAndGeofence] publishIncidentLiveUpdate failed:', err);
+    }
+  }
+
   return { truckId, incidentId, geofenceStatus, dispatchTimestamp: nowIso };
 };

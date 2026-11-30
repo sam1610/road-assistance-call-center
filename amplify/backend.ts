@@ -198,4 +198,14 @@ backend.startConnectSessionFn.addEnvironment(
   '2c776546-4a3f-4c5e-8d9a-7a16e1a6dadf'
 );
 
+// ─── 5. confirmDispatchAndGeofence — AppSync endpoint for real-time push ────
+backend.confirmDispatchAndGeofenceFn.addEnvironment(
+  'APPSYNC_ENDPOINT',
+  backend.data.resources.graphqlApi.graphqlUrl
+);
+backend.confirmDispatchAndGeofenceFn.addEnvironment(
+  'APPSYNC_API_KEY',
+  backend.data.resources.graphqlApi.apiKey ?? ''
+);
+
 export { backend };

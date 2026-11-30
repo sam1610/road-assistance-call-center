@@ -28,7 +28,8 @@ const RECORD_SELECTION_SET = [
   'agentCoreActorIdCustomer', 'agentCoreActorIdVehicle',
   'GSI3PK', 'GSI3SK', 'GSI1PK',
   'coveredByPolicy', 'dispatchFeeAmount', 'paymentStatus',
-  'updatedAt', 'createdAt',
+  // Note: createdAt/updatedAt intentionally omitted — Amplify auto-managed fields
+  // are null on Lambda-written records and cause "Cannot return null AWSDateTime" errors
 ] as const;
 
 type PersonaTab = 'CUSTOMER' | 'DRIVER' | 'ADMIN';
@@ -279,9 +280,9 @@ export default function App() {
           driverName:  parsedData.driverName  ?? null,
           driverPhone: parsedData.driverPhone ?? null,
           updatedAt:
-            item.updatedAt ||
             parsedData.dispatchTimestamp ||
-            item.createdAt ||
+            parsedData.updatedAt ||
+            (item.recordCreatedAt as string) ||
             new Date().toISOString(),
         };
       });
@@ -313,11 +314,13 @@ export default function App() {
   }, [fetchIncidents]);
 
   // ─── Real-Time Subscription for Live Sync Across All 3 Personas ────────────
+  // Subscribe to ALL live updates (no incidentId filter) so the customer UI
+  // updates immediately when the AI pipeline dispatches a truck — even before
+  // the first poll cycle completes.
   useEffect(() => {
-    if (!activeIncident?.incidentId) return;
     const sub = client.subscriptions
       .onIncidentLiveUpdate(
-        { incidentId: activeIncident.incidentId },
+        { incidentId: activeIncident?.incidentId || '__all__' },
         { authMode: 'apiKey' }
       )
       .subscribe({
@@ -752,9 +755,10 @@ export default function App() {
         : [];
       const nonNullItems = rawItems.filter((item: any) => item != null);
       addLog(`Driver missions: ${nonNullItems.length} items (${nonNullItems.map((i:any)=>i?.entityType).join(',')}) for ${truckId}`);
+      // Only INCIDENT_METADATA records — TRUCK_DISPATCH_LOG and TRUCK_STATUS
+      // share the same GSI3PK but are not missions and have missing required fields.
       const incidentItems = nonNullItems.filter((item: any) =>
         item.entityType === 'INCIDENT_METADATA' ||
-        item.entityType === 'TRUCK_DISPATCH_LOG' ||
         (item.SK === 'METADATA' && item.PK?.startsWith('INC#'))
       );
       addLog(`After filter: ${incidentItems.length} missions for ${truckId}`);
