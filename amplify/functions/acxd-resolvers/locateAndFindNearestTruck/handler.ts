@@ -171,6 +171,9 @@ export const handler: AppSyncResolverHandler<
     estimatedArrivalMinutes: etaMinutes,
     dispatchStatus: 'TRUCK_ASSIGNED',
     truckType,
+    // Store driver details so Customer UI can display them without extra lookups
+    driverName:  driverName  ?? existingData.driverName  ?? null,
+    driverPhone: driverPhone ?? existingData.driverPhone ?? null,
   };
 
   // Write GSI3PK/GSI3SK so the driver can query their candidate missions immediately.

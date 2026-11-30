@@ -50,6 +50,8 @@ interface EnrichedIncidentRow {
   sentimentLabel: 'POSITIVE' | 'NEUTRAL' | 'NEGATIVE';
   sentimentScore: number;
   channelType: string;
+  driverName: string | null;
+  driverPhone: string | null;
   updatedAt: string;
 }
 
@@ -274,6 +276,8 @@ export default function App() {
             (item.sentimentLabel as any) || parsedData.sentimentLabel || 'NEUTRAL',
           sentimentScore: item.sentimentScore ?? parsedData.sentimentScore ?? 0.78,
           channelType: parsedData.channelType || 'WEBRTC',
+          driverName:  parsedData.driverName  ?? null,
+          driverPhone: parsedData.driverPhone ?? null,
           updatedAt:
             item.updatedAt ||
             parsedData.dispatchTimestamp ||
@@ -1036,6 +1040,24 @@ export default function App() {
                     <span style={{ color: '#94a3b8' }}>ETA: </span>
                     <strong style={{ color: '#4ade80' }}>{activeIncident.estimatedArrivalMinutes} min</strong>
                   </span>
+                  {activeIncident.driverName && (
+                    <span>
+                      <span style={{ color: '#94a3b8' }}>Driver: </span>
+                      <strong style={{ color: '#f8fafc' }}>{activeIncident.driverName}</strong>
+                    </span>
+                  )}
+                  {activeIncident.driverPhone && (
+                    <span>
+                      <span style={{ color: '#94a3b8' }}>Phone: </span>
+                      <a
+                        href={`tel:${activeIncident.driverPhone}`}
+                        style={{ color: '#4ade80', fontWeight: 700, textDecoration: 'none', fontSize: '13px' }}
+                        title={`Call ${activeIncident.driverName || 'driver'}`}
+                      >
+                        📞 {activeIncident.driverPhone}
+                      </a>
+                    </span>
+                  )}
                 </div>
               )}
             </div>
