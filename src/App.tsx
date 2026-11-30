@@ -23,8 +23,12 @@ const client = generateClient<Schema>({
 
 const RECORD_SELECTION_SET = [
   'PK', 'SK', 'entityType', 'data', 'status', 'recordCreatedAt',
-  'incidentType', 'llmChatSummary', 'sentimentLabel', 'sentimentScore',
-  'agentCoreActorIdCustomer', 'agentCoreActorIdVehicle', 'GSI3PK', 'GSI3SK', 'incidentPlate', 'incidentType', 'locationGeohash', 'customerPhone', 'languagePreference',
+  'incidentType', 'incidentDescription', 'incidentPlate', 'customerPhone',
+  'llmChatSummary', 'sentimentLabel', 'sentimentScore',
+  'agentCoreActorIdCustomer', 'agentCoreActorIdVehicle',
+  'GSI3PK', 'GSI3SK', 'GSI1PK',
+  'coveredByPolicy', 'dispatchFeeAmount', 'paymentStatus',
+  'updatedAt', 'createdAt',
 ] as const;
 
 type PersonaTab = 'CUSTOMER' | 'DRIVER' | 'ADMIN';
@@ -255,7 +259,6 @@ export default function App() {
             parsedData.incidentType ||
             'FLAT_TIRE',
           locationGeohash:
-            (item.locationGeohash as string) ||
             parsedData.locationGeohash ||
             'thev0z',
           assignedTruckId: resolvedTruck,
