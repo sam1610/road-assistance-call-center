@@ -162,8 +162,30 @@ export const handler: AppSyncResolverHandler<
     ? (typeof rawExistingData === 'string' ? JSON.parse(rawExistingData) : rawExistingData)
     : {};
 
-  // mergedData is finalized after driver profile fetch below
-  const mergedDataBase = {
+  // 6. Fetch driver profile FIRST so driverName/driverPhone are available for mergedData
+  let driverName: string | null = null;
+  let driverPhone: string | null = null;
+
+  try {
+    const profileRes = await ddb.send(
+      new GetCommand({
+        TableName: TABLE_NAME,
+        Key: { PK: `TRUCK#${truckId}`, SK: 'PROFILE' },
+      })
+    );
+    if (profileRes.Item?.data) {
+      const profileData = typeof profileRes.Item.data === 'string'
+        ? JSON.parse(profileRes.Item.data)
+        : profileRes.Item.data;
+      driverName  = profileData.driverName  || null;
+      driverPhone = profileData.driverPhone || null;
+    }
+  } catch (err) {
+    console.warn('[locateAndFindNearestTruck] Could not fetch truck profile:', err);
+  }
+
+  // Build merged data including driver details
+  const mergedData = {
     ...existingData, // Keep customer phone, plate number, payment status
     customerLat,
     customerLong,
@@ -172,11 +194,11 @@ export const handler: AppSyncResolverHandler<
     estimatedArrivalMinutes: etaMinutes,
     dispatchStatus: 'TRUCK_ASSIGNED',
     truckType,
+    driverName:  driverName  ?? existingData.driverName  ?? null,
+    driverPhone: driverPhone ?? existingData.driverPhone ?? null,
   };
 
   // Write GSI3PK/GSI3SK so the driver can query their candidate missions immediately.
-  // confirmDispatchAndGeofence will overwrite these with a confirmed ACTIVE pointer;
-  // using CANDIDATE prefix here distinguishes pre-confirmation from confirmed dispatch.
   const nowTs = new Date().toISOString();
   const invertedTs = String(9999999999999 - Date.now()).padStart(13, '0');
 
@@ -200,37 +222,6 @@ export const handler: AppSyncResolverHandler<
       },
     })
   );
-
-  // 6. Fetch the PROFILE record for the winning truck to get driver details.
-  // The STATUS record (used for fleet queries) contains GPS but not driver info.
-  // The PROFILE record contains driverName and driverPhone.
-  let driverName: string | null = null;
-  let driverPhone: string | null = null;
-
-  try {
-    const profileRes = await ddb.send(
-      new GetCommand({
-        TableName: TABLE_NAME,
-        Key: { PK: `TRUCK#${truckId}`, SK: 'PROFILE' },
-      })
-    );
-    if (profileRes.Item?.data) {
-      const profileData = typeof profileRes.Item.data === 'string'
-        ? JSON.parse(profileRes.Item.data)
-        : profileRes.Item.data;
-      driverName  = profileData.driverName  || null;
-      driverPhone = profileData.driverPhone || null;
-    }
-  } catch (err) {
-    console.warn('[locateAndFindNearestTruck] Could not fetch truck profile:', err);
-  }
-
-  // Now that driver details are available, finalize the merged data blob
-  const mergedData = {
-    ...mergedDataBase,
-    driverName:  driverName  ?? existingData.driverName  ?? null,
-    driverPhone: driverPhone ?? existingData.driverPhone ?? null,
-  };
 
   console.log(`[locateAndFindNearestTruck] Winner: ${truckId} | ETA: ${etaMinutes}min | Driver: ${driverName} | Phone: ${driverPhone}`);
 
