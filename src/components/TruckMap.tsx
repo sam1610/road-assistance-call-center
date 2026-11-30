@@ -281,17 +281,20 @@ export default function TruckMap({ className, customerLat, customerLng, onLocate
       const lngLat: [number, number] = [currentLong, currentLat];
       if (markersRef.current.has(truckId)) {
         const existing = markersRef.current.get(truckId)!;
-        existing.setLngLat(lngLat);
-        // Update colour when status changes — replace the marker element in-place
         const prevStatus = existing.getElement().title;
         if (prevStatus !== operationalStatus) {
-          const newEl = makeTruckMarkerEl(operationalStatus);
-          existing.getElement().replaceWith(newEl);
-          // Re-attach the new element to the same marker object
-          (existing as any)._element = newEl;
-          existing.getElement().title = operationalStatus;
+          // Status changed — remove and recreate marker so MapLibre binds
+          // the new element correctly. In-place _element mutation breaks position.
+          existing.remove();
+          markersRef.current.delete(truckId);
+          // Fall through to the else branch below to recreate
+        } else {
+          // Same status — just update position
+          existing.setLngLat(lngLat);
+          return; // skip recreating
         }
-      } else {
+      }
+      if (!markersRef.current.has(truckId)) {
         const el = makeTruckMarkerEl(operationalStatus);
         el.title = operationalStatus;
         const popupHtml = (lat: number, lng: number) =>
