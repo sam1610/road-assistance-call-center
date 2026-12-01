@@ -105,7 +105,7 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
 async function geocodeWithOSM(address: string) {
   const response = await fetch(
     `https://nominatim.openstreetmap.org/search?` +
-    `format=json&q=${encodeURIComponent(address)}, Saudi Arabia&limit=1`,
+    `format=json&q=${encodeURIComponent(address)}, Bahrain&limit=1&countrycodes=bh`,
     {
       headers: {
         'User-Agent': 'RoadAssistanceCallCenter/1.0' // Required by Nominatim
