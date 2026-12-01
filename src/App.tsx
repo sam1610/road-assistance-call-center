@@ -106,6 +106,7 @@ export default function App() {
   const [activeIncident, setActiveIncident] = useState<EnrichedIncidentRow | null>(null);
   // POC: selected customer phone for switching context
   const [selectedCustomer, setSelectedCustomer] = useState<string>('');
+  const [customerProfiles, setCustomerProfiles] = useState<{phone: string; name: string}[]>([]);
 
   // ─── Driver & Admin Persona State ──────────────────────────────────────────
   const [selectedDriverTruck, setSelectedDriverTruck] = useState('TRUCK-BHR-01');
@@ -331,6 +332,46 @@ export default function App() {
   useEffect(() => {
     fetchIncidents();
   }, [fetchIncidents]);
+
+  // ─── Load Customer Profiles from DynamoDB for POC switcher ────────────────
+  useEffect(() => {
+    const APPSYNC_URL = 'https://hbdlmgeh3jh4dl4zwjssq4msea.appsync-api.us-east-1.amazonaws.com/graphql';
+    const APPSYNC_KEY = 'da2-v4ke5urgtvfeber6osnzbyjiaq';
+    fetch(APPSYNC_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
+      body: JSON.stringify({
+        query: `query { listRoadAssistRecordByEntityTypeAndStatus(entityType: "CUSTOMER_PROFILE", status: { ne: "DELETED" }) {
+          items { PK data }
+        }}`,
+      }),
+    })
+    .then(r => r.json())
+    .then(resp => {
+      const items = resp?.data?.listRoadAssistRecordByEntityTypeAndStatus?.items ?? [];
+      const profiles = items
+        .filter((i: any) => i?.PK && i?.data)
+        .map((i: any) => {
+          try {
+            const blob = typeof i.data === 'string' ? JSON.parse(i.data) : i.data;
+            const phone = i.PK.replace('CUST#', '');
+            const name = blob.driverName || blob.customerName || blob.name || phone;
+            return { phone, name };
+          } catch { return null; }
+        })
+        .filter(Boolean) as {phone: string; name: string}[];
+      // Dedupe by phone
+      const seen = new Set<string>();
+      const unique = profiles.filter(p => !seen.has(p.phone) && !!seen.add(p.phone));
+      setCustomerProfiles(unique);
+      // Auto-select first customer
+      if (unique.length > 0 && !selectedCustomer) {
+        setSelectedCustomer(unique[0].phone);
+      }
+    })
+    .catch(e => console.warn('[CustomerProfiles]', e));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Fast poll every 5s while customer view is active and no incident loaded yet.
   // Stops after 60s to avoid unnecessary traffic once incident is known.
@@ -1005,34 +1046,7 @@ export default function App() {
               >
                 🎧 3. Call Center Admin ({allIncidents.length})
               </button>
-              {/* POC Customer Switcher — distinct customers from incidents table */}
-              {activePersona === 'CUSTOMER' && (() => {
-                const seen = new Set<string>();
-                const customers = allIncidents.filter(i =>
-                  i.customerIdentifier && !seen.has(i.customerIdentifier) && !!seen.add(i.customerIdentifier)
-                );
-                if (customers.length === 0) return null;
-                // Auto-select first customer when list loads and nothing selected
-                const effectiveCustomer = selectedCustomer || customers[0]?.customerIdentifier || '';
-                return (
-                  <select
-                    value={effectiveCustomer}
-                    onChange={(e) => {
-                      setSelectedCustomer(e.target.value);
-                      const inc = allIncidents.find(i => i.customerIdentifier === e.target.value);
-                      setActiveIncident(inc || null);
-                    }}
-                    style={{ padding: '6px 10px', borderRadius: '6px', backgroundColor: '#1e293b', color: '#e2e8f0', border: '1px solid #3b82f6', fontSize: '12px', maxWidth: '220px', cursor: 'pointer' }}
-                    title="Select customer"
-                  >
-                    {customers.map(c => (
-                      <option key={c.customerIdentifier} value={c.customerIdentifier}>
-                        👤 +{c.customerIdentifier}
-                      </option>
-                    ))}
-                  </select>
-                );
-              })()}
+
               <button
                 onClick={signOut}
                 style={{
@@ -1057,6 +1071,33 @@ export default function App() {
             <div
               className="customer-view"
             >
+              {/* ── Customer Top Bar ─────────────────────────────────── */}
+              <div className="driver-top-bar" style={{ gridColumn: '1 / -1' }}>
+                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <select
+                    value={selectedCustomer}
+                    onChange={(e) => {
+                      setSelectedCustomer(e.target.value);
+                      const inc = allIncidents.find(i => i.customerIdentifier === e.target.value);
+                      setActiveIncident(inc || null);
+                    }}
+                    style={{ padding: '7px 12px', borderRadius: '6px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #475569', fontSize: '13px', minWidth: '220px' }}
+                  >
+                    {customerProfiles.map(c => (
+                      <option key={c.phone} value={c.phone}>
+                        🚗 {c.name} (+{c.phone})
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    onClick={() => fetchIncidents()}
+                    disabled={loading}
+                    style={{ backgroundColor: '#334155', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '13px' }}
+                  >
+                    {loading ? '...' : '↻ Refresh'}
+                  </button>
+                </div>
+              </div>
               {/* ── Map ───────────────────────────────────────────────── */}
               <div className="card-map">
               <h2 style={{ margin: '0 0 10px', fontSize: '16px', color: '#a855f7' }}>🗺 Live Location Map</h2>
