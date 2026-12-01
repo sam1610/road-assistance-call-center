@@ -1181,7 +1181,6 @@ export default function App() {
             <div className="card-tracker">
               <h2 style={{ marginTop: 0, fontSize: '15px', color: '#a855f7', marginBottom: '10px' }}>📡 Live Tracker & AI Summary</h2>
             {activeIncident ? (
-              {/* ── Single-row incident card ── */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {/* Row 1: timestamp + status */}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '11px' }}>
