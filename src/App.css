@@ -9,8 +9,12 @@
   min-height: 100vh;
   background-color: #0f172a;
   color: #f8fafc;
-  padding: 20px;
+  padding: 12px;
   font-family: system-ui, sans-serif;
+}
+
+@media (min-width: 768px) {
+  .app-root { padding: 20px; }
 }
 
 /* ── Header ──────────────────────────────────────────────── */
@@ -323,15 +327,14 @@
 }
 
 /* ── Customer View ───────────────────────────────────────── */
+/* Mobile first: single column, tracker below map */
 .customer-view {
   display: grid;
-  grid-template-columns: 1fr 420px;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: 1fr;
   gap: 12px;
   align-items: start;
 }
 
-/* Top bar spans both columns */
 .customer-view .customer-top-bar {
   grid-column: 1 / -1;
 }
@@ -342,9 +345,6 @@
   border: 1px solid #334155;
   padding: 14px;
   min-width: 0;
-  /* Stretches to fill the left column fully */
-  grid-column: 1;
-  grid-row: 2;
 }
 
 .card-tracker {
@@ -353,9 +353,29 @@
   border: 1px solid #334155;
   padding: 14px;
   min-width: 0;
-  grid-column: 2;
-  grid-row: 2;
-  /* Scrollable */
-  max-height: calc(100vh - 160px);
+  max-height: 60vh;
   overflow-y: auto;
+}
+
+/* Tablet/desktop: side-by-side */
+@media (min-width: 768px) {
+  .customer-view {
+    grid-template-columns: 1fr 380px;
+    grid-template-rows: auto 1fr;
+  }
+
+  .customer-view .customer-top-bar {
+    grid-column: 1 / -1;
+  }
+
+  .card-map {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .card-tracker {
+    grid-column: 2;
+    grid-row: 2;
+    max-height: calc(100vh - 160px);
+  }
 }
