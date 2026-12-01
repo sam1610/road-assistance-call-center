@@ -326,13 +326,26 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     console.log(`[syncIncidentAndMemory] Created incident ${incidentId} type="${safeIncidentType}" plate="${safePlateNumber}".`);
   }
 
+  // For lookup-only mode (no plate provided), return first registered car
+  // so the AI can greet the customer with their known vehicle(s)
+  let resolvedDefaultPlate = safePlateNumber;
+  if (safePlateNumber === 'UNKNOWN' && profileRes.Item?.data) {
+    try {
+      let pd: any = profileRes.Item.data;
+      if (typeof pd === 'string') pd = JSON.parse(pd);
+      if (typeof pd === 'string') pd = JSON.parse(pd);
+      const cars: string[] = Array.isArray(pd.cars) ? pd.cars : [];
+      if (cars.length > 0) resolvedDefaultPlate = cars[0];
+    } catch {}
+  }
+
   return {
     incidentId,
     customerId:              customerIdentifier,
     customerPhone:           finalCustomerPhone,
     customerName,            
     membershipTier,          
-    defaultPlate:            safePlateNumber,
+    defaultPlate:            resolvedDefaultPlate,
     incidentType:            safeIncidentType,
     incidentDescription:     safeDescription,
     locationGeohash:         safeGeohash,
