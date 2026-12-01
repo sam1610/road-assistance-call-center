@@ -144,6 +144,10 @@ const locationPolicy = new PolicyStatement({
     'geo:GetMapSprites',
     'geo:GetMapGlyphs',
     'geo:GetMapTile',
+    // New geo-places API for geocodeLocation Lambda
+    'geo-places:Geocode',
+    'geo-places:SearchText',
+    'geo-places:SearchNearby',
   ],
   resources: [
     placeIndex.attrIndexArn,
