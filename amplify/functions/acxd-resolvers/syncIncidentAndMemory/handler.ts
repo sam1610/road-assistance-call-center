@@ -93,11 +93,14 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   } = args;
 
   // Resolve customerIdentifier
-  const customerIdentifier = (rawCustomerIdentifier && String(rawCustomerIdentifier).trim())
+  const rawId = (rawCustomerIdentifier && String(rawCustomerIdentifier).trim())
     ? String(rawCustomerIdentifier).trim()
     : (customerIdentifierFallback && String(customerIdentifierFallback).trim())
     ? String(customerIdentifierFallback).trim()
     : '';
+  // Normalize: strip leading + and all non-digit characters for DynamoDB PK lookup
+  // e.g. '+97333787388' → '97333787388'
+  const customerIdentifier = rawId ? rawId.replace(/^\+/, '').replace(/\D/g, '') || rawId : '';
 
   if (!contactId || !customerIdentifier) {
     // Lookup-only mode: contactId or customerIdentifier missing
