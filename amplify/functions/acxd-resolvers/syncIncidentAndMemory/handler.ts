@@ -67,7 +67,15 @@ function normalizePhone(phone: string | undefined): string | undefined {
 }
 
 export const handler = async (event: any): Promise<IncidentMemoryContext> => {
-  const args = event.arguments || event.Details?.Parameters || {};
+  // Log the event source for debugging
+  const eventSource = event.arguments ? 'AppSync' : event.Details?.Parameters ? 'Connect' : event.body ? 'FunctionURL' : 'Unknown';
+  console.log(`[syncIncidentAndMemory] Event source: ${eventSource}`, JSON.stringify({
+    hasArguments: !!event.arguments,
+    hasDetails: !!event.Details,
+    hasBody: !!event.body,
+    detailsParams: event.Details?.Parameters ? Object.keys(event.Details.Parameters) : [],
+  }));
+  const args = event.arguments || event.Details?.Parameters || (event.body ? (typeof event.body === 'string' ? JSON.parse(event.body) : event.body) : {});
 
   // Extract args — support AppSync direct path, Connect form path, and widget FAB path
   const {
