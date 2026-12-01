@@ -100,10 +100,53 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     : '';
 
   if (!contactId || !customerIdentifier) {
-    console.error('Validation Failed: Missing contactId or customerIdentifier', {
+    // Lookup-only mode: contactId or customerIdentifier missing
+    // Return guest profile gracefully so contact flow can handle it
+    console.warn('[syncIncidentAndMemory] Lookup mode: missing identifiers, returning Guest profile', {
       contactId, rawCustomerIdentifier, customerIdentifierFallback,
+      voicePhoneNumber, source: eventSource,
     });
-    throw new Error('Validation Failed: Missing required form fields');
+    // Try to look up by voicePhoneNumber directly if available
+    const lookupPhone = normalizePhone(voicePhoneNumber);
+    if (lookupPhone) {
+      try {
+        const { QueryCommand: QC2 } = await import('@aws-sdk/lib-dynamodb');
+        const phoneQ = await ddb.send(new QC2({
+          TableName: TABLE_NAME,
+          IndexName: 'GSI3',
+          KeyConditionExpression: 'GSI3PK = :phone',
+          ExpressionAttributeValues: { ':phone': `PHONE#${lookupPhone}` },
+          Limit: 1,
+        }));
+        if (phoneQ.Items && phoneQ.Items.length > 0) {
+          const prof = phoneQ.Items[0];
+          let pd: any = prof.data;
+          if (typeof pd === 'string') pd = JSON.parse(pd);
+          if (typeof pd === 'string') pd = JSON.parse(pd);
+          const name = pd?.driverName || pd?.customerName || 'Guest';
+          const cars: string[] = Array.isArray(pd?.cars) ? pd.cars : [];
+          const tier = pd?.membershipTier || 'GUEST';
+          return {
+            incidentId: '', customerId: lookupPhone, customerPhone: lookupPhone,
+            customerName: name, membershipTier: tier,
+            defaultPlate: cars[0] || 'UNKNOWN',
+            incidentType: 'UNKNOWN', incidentDescription: '',
+            locationGeohash: '', agentCoreMemoryId: AGENTCORE_MEMORY_ID,
+            agentCoreActorIdCustomer: `CUST#${lookupPhone}`,
+            agentCoreActorIdVehicle: '', agentCoreSessionId: '',
+          };
+        }
+      } catch (e) {
+        console.warn('[syncIncidentAndMemory] Phone lookup failed:', e);
+      }
+    }
+    return {
+      incidentId: '', customerId: '', customerPhone: '',
+      customerName: 'Guest', membershipTier: 'GUEST', defaultPlate: 'UNKNOWN',
+      incidentType: 'UNKNOWN', incidentDescription: '', locationGeohash: '',
+      agentCoreMemoryId: AGENTCORE_MEMORY_ID,
+      agentCoreActorIdCustomer: '', agentCoreActorIdVehicle: '', agentCoreSessionId: '',
+    };
   }
 
   const safePlateNumber  = normaliseString(plateNumber,  'UNKNOWN');
