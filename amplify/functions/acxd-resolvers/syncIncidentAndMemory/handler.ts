@@ -252,10 +252,18 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   let incidentId: string;
   const existingItem = activeIncQuery.Items?.[0];
 
-  if (existingItem) {
+  // Reuse an open incident ONLY if it's for the same vehicle plate.
+  // A customer calling about a different car on the same day gets a fresh incident.
+  const existingPlate = existingItem?.incidentPlate?.toString() || '';
+  const plateMatches  = !existingPlate || existingPlate === safePlateNumber || safePlateNumber === 'UNKNOWN';
+
+  if (existingItem && plateMatches) {
     incidentId = (existingItem.PK as string).replace('INC#', '');
-    console.log(`[syncIncidentAndMemory] Recovered existing incident ${incidentId}`);
+    console.log(`[syncIncidentAndMemory] Recovered existing incident ${incidentId} (plate match: ${safePlateNumber})`);
   } else {
+    if (existingItem && !plateMatches) {
+      console.log(`[syncIncidentAndMemory] Different plate (${safePlateNumber} vs ${existingPlate}) — creating new incident`);
+    }
     // Create new incident
     incidentId = ulid();
 
