@@ -5,12 +5,12 @@ import Geohash from 'latlon-geohash';
 // Initialize AWS Location Service client (new API - no Place Index needed!)
 const geoPlacesClient = new GeoPlacesClient({ region: process.env.AWS_REGION || 'us-east-1' });
 
-// Default fallback: Riyadh city center, Saudi Arabia
+// Default fallback: Manama, Bahrain city center
 const DEFAULT_LOCATION = {
-  latitude: 24.7136,
-  longitude: 46.6753,
+  latitude: 26.2285,
+  longitude: 50.5860,
   geohash: 'thev0z',
-  address: 'Riyadh, Saudi Arabia (default fallback)',
+  address: 'Manama, Bahrain (default fallback)',
   confidence: 0
 };
 
@@ -38,10 +38,10 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
       QueryText: address,
       Language: languageCode || 'en', // 'en' or 'ar'
       MaxResults: 1,
-      // Bias search results toward Saudi Arabia (Riyadh center)
-      BiasPosition: [46.6753, 24.7136], // [longitude, latitude]
+      // Bias search results toward Bahrain (Manama center)
+      BiasPosition: [50.5860, 26.2285], // [longitude, latitude]
       Filter: {
-        IncludeCountries: ['SAU'], // Restrict to Saudi Arabia
+        IncludeCountries: ['BHR'], // Restrict to Bahrain
       },
     });
 
