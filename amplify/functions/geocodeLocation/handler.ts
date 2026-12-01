@@ -15,7 +15,14 @@ const DEFAULT_LOCATION = {
 };
 
 export const handler: Schema['geocodeLocation']['functionHandler'] = async (event) => {
-  const { address, languageCode } = event.arguments;
+  // Universal adapter: AppSync passes args in event.arguments,
+  // Function URL POST passes them directly in the body (already parsed by Lambda).
+  const rawArgs: any = (event as any).arguments
+    ?? ((event as any).body ? (typeof (event as any).body === 'string'
+        ? JSON.parse((event as any).body)
+        : (event as any).body)
+      : event);
+  const { address, languageCode } = rawArgs;
 
   // Validate input
   if (!address || address.trim().length < 3) {
