@@ -248,7 +248,21 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
               customerName = phoneProfileData.customerName || phoneProfileData.driverName || 'Guest';
               membershipTier = phoneProfileData.membershipTier || 'BASIC';
               
-              // Check subscription status
+              // Check if this plate is registered under this customer
+              const registeredCars: string[] = Array.isArray(phoneProfileData.cars) ? phoneProfileData.cars : [];
+              if (registeredCars.includes(safePlateNumber)) {
+                isCovered = true;
+                dispatchFee = 0.00;
+                membershipTier = phoneProfileData.membershipTier || 'GOLD';
+                console.log(`[syncIncidentAndMemory] Phone lookup: plate ${safePlateNumber} COVERED for ${customerName}`);
+              } else if (safePlateNumber !== 'UNKNOWN') {
+                // Known customer, unregistered plate — keep their name, charge standard fee
+                isCovered = false;
+                dispatchFee = 50.00;
+                console.log(`[syncIncidentAndMemory] Phone lookup: known customer ${customerName} with unregistered plate ${safePlateNumber}`);
+              }
+              
+              // Check subscription status override
               if (phoneProfileData.subscriptionStatus === 'ACTIVE') {
                 isCovered = true;
                 dispatchFee = 0.00;
