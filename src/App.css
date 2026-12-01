@@ -324,10 +324,16 @@
 
 /* ── Customer View ───────────────────────────────────────── */
 .customer-view {
-  display: flex;
-  gap: 20px;
-  align-items: flex-start;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  grid-template-rows: auto 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+/* Top bar spans both columns */
+.customer-view .customer-top-bar {
+  grid-column: 1 / -1;
 }
 
 .card-map {
@@ -335,8 +341,10 @@
   border-radius: 10px;
   border: 1px solid #334155;
   padding: 14px;
-  flex: 1 1 480px;
   min-width: 0;
+  /* Stretches to fill the left column fully */
+  grid-column: 1;
+  grid-row: 2;
 }
 
 .card-tracker {
@@ -344,6 +352,10 @@
   border-radius: 10px;
   border: 1px solid #334155;
   padding: 14px;
-  flex: 1 1 320px;
   min-width: 0;
+  grid-column: 2;
+  grid-row: 2;
+  /* Scrollable */
+  max-height: calc(100vh - 160px);
+  overflow-y: auto;
 }

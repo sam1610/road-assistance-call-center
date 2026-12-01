@@ -333,45 +333,55 @@ export default function App() {
     fetchIncidents();
   }, [fetchIncidents]);
 
-  // ─── Load Customer Profiles from DynamoDB for POC switcher ────────────────
+  // ─── Build customer list from incidents (customers who have had incidents) ──
   useEffect(() => {
+    if (allIncidents.length === 0) return;
+    // Build from incidents first (guaranteed to have incidents)
+    const seen = new Map<string, string>(); // phone → name
+    allIncidents.forEach(i => {
+      if (i.customerIdentifier && !seen.has(i.customerIdentifier)) {
+        // Use customerName from parsedData if available, else phone
+        seen.set(i.customerIdentifier, i.customerIdentifier);
+      }
+    });
+    // Enrich with CUSTOMER_PROFILE names
     const APPSYNC_URL = 'https://hbdlmgeh3jh4dl4zwjssq4msea.appsync-api.us-east-1.amazonaws.com/graphql';
     const APPSYNC_KEY = 'da2-v4ke5urgtvfeber6osnzbyjiaq';
-    fetch(APPSYNC_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
-      body: JSON.stringify({
-        query: `query { listRoadAssistRecordByEntityTypeAndStatus(entityType: "CUSTOMER_PROFILE", status: { ne: "DELETED" }) {
-          items { PK data }
-        }}`,
-      }),
-    })
-    .then(r => r.json())
-    .then(resp => {
-      const items = resp?.data?.listRoadAssistRecordByEntityTypeAndStatus?.items ?? [];
-      const profiles = items
-        .filter((i: any) => i?.PK && i?.data)
-        .map((i: any) => {
-          try {
-            const blob = typeof i.data === 'string' ? JSON.parse(i.data) : i.data;
-            const phone = i.PK.replace('CUST#', '');
-            const name = blob.driverName || blob.customerName || blob.name || phone;
-            return { phone, name };
-          } catch { return null; }
-        })
-        .filter(Boolean) as {phone: string; name: string}[];
-      // Dedupe by phone
-      const seen = new Set<string>();
-      const unique = profiles.filter(p => !seen.has(p.phone) && !!seen.add(p.phone));
-      setCustomerProfiles(unique);
-      // Auto-select first customer
-      if (unique.length > 0 && !selectedCustomer) {
-        setSelectedCustomer(unique[0].phone);
+    const pks = Array.from(seen.keys()).map(p => `CUST#${p}`);
+    // Fetch profiles for all these customers in parallel
+    Promise.all(pks.map(pk =>
+      fetch(APPSYNC_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
+        body: JSON.stringify({
+          query: `query Get($pk:String!,$sk:String!){getRoadAssistRecord(PK:$pk,SK:$sk){PK data}}`,
+          variables: { pk, sk: 'PROFILE' },
+        }),
+      })
+      .then(r => r.json())
+      .then(resp => resp?.data?.getRoadAssistRecord)
+      .catch(() => null)
+    ))
+    .then(results => {
+      results.forEach(item => {
+        if (!item?.PK || !item?.data) return;
+        try {
+          const blob = typeof item.data === 'string' ? JSON.parse(item.data) : item.data;
+          const phone = item.PK.replace('CUST#', '');
+          const name = blob.driverName || blob.customerName || blob.name || phone;
+          seen.set(phone, name);
+        } catch {}
+      });
+      const profiles = Array.from(seen.entries()).map(([phone, name]) => ({ phone, name }));
+      setCustomerProfiles(profiles);
+      if (profiles.length > 0 && !selectedCustomer) {
+        setSelectedCustomer(profiles[0].phone);
+        const inc = allIncidents.find(i => i.customerIdentifier === profiles[0].phone);
+        if (inc) setActiveIncident(inc);
       }
-    })
-    .catch(e => console.warn('[CustomerProfiles]', e));
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [allIncidents]);
 
   // Fast poll every 5s while customer view is active and no incident loaded yet.
   // Stops after 60s to avoid unnecessary traffic once incident is known.
@@ -1072,31 +1082,32 @@ export default function App() {
               className="customer-view"
             >
               {/* ── Customer Top Bar ─────────────────────────────────── */}
-              <div className="driver-top-bar" style={{ gridColumn: '1 / -1' }}>
-                <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
-                  <select
-                    value={selectedCustomer}
-                    onChange={(e) => {
-                      setSelectedCustomer(e.target.value);
-                      const inc = allIncidents.find(i => i.customerIdentifier === e.target.value);
-                      setActiveIncident(inc || null);
-                    }}
-                    style={{ padding: '7px 12px', borderRadius: '6px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #475569', fontSize: '13px', minWidth: '220px' }}
-                  >
-                    {customerProfiles.map(c => (
-                      <option key={c.phone} value={c.phone}>
-                        🚗 {c.name} (+{c.phone})
-                      </option>
-                    ))}
-                  </select>
-                  <button
-                    onClick={() => fetchIncidents()}
-                    disabled={loading}
-                    style={{ backgroundColor: '#334155', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '13px' }}
-                  >
-                    {loading ? '...' : '↻ Refresh'}
-                  </button>
-                </div>
+              <div className="customer-top-bar" style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                <select
+                  value={selectedCustomer}
+                  onChange={(e) => {
+                    setSelectedCustomer(e.target.value);
+                    const inc = allIncidents.find(i => i.customerIdentifier === e.target.value);
+                    setActiveIncident(inc || null);
+                  }}
+                  style={{ padding: '7px 12px', borderRadius: '6px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #475569', fontSize: '13px', flex: '1', maxWidth: '300px' }}
+                >
+                  {customerProfiles.length === 0 && (
+                    <option value="">Loading customers...</option>
+                  )}
+                  {customerProfiles.map(c => (
+                    <option key={c.phone} value={c.phone}>
+                      🚗 {c.name} (+{c.phone})
+                    </option>
+                  ))}
+                </select>
+                <button
+                  onClick={() => { fetchIncidents(); }}
+                  disabled={loading}
+                  style={{ backgroundColor: '#334155', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', whiteSpace: 'nowrap' }}
+                >
+                  {loading ? '...' : '↻ Refresh'}
+                </button>
               </div>
               {/* ── Map ───────────────────────────────────────────────── */}
               <div className="card-map">
