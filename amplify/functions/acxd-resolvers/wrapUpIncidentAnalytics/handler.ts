@@ -57,7 +57,9 @@ export const handler: AppSyncResolverHandler<
   const incidentId = args.incidentId;
 
   if (!incidentId) {
-    throw new Error('Validation Failed: Missing incidentId');
+    // Graceful return when escalation happens before incident creation
+    console.warn('[wrapUpIncidentAnalytics] No incidentId — escalation before incident creation, returning success');
+    return { incidentId: '', success: true, updatedFields: [] };
   }
 
   // Extract from AppSync wrapUpInput object OR fallback to flat keys from AI Tool call
