@@ -31,11 +31,17 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
   }
 
   try {
-    console.log(`Geocoding address: "${address}" with language: ${languageCode || 'en'}`);
+    // Strip common natural language prefixes that confuse geocoding
+    const cleanAddress = address
+      .replace(/^(i('m| am)|we('re| are)|i'm at|i am at|we are at|we're at|my location is|located at|near|close to|around)\s+/i, '')
+      .trim();
+    const queryAddress = cleanAddress || address;
+    
+    console.log(`Geocoding address: "${queryAddress}" (original: "${address}") with language: ${languageCode || 'en'}`);
 
     // Use NEW AWS Location Service API (no Place Index required!)
     const command = new GeocodeCommand({
-      QueryText: address,
+      QueryText: queryAddress,
       Language: languageCode || 'en', // 'en' or 'ar'
       MaxResults: 1,
       // Bias search results toward Bahrain (Manama center)
@@ -74,6 +80,18 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     // Calculate confidence (new API uses different scoring)
     const confidence = result.MapView ? 0.9 : 0.7;
 
+    // If result is too generic (just "Car Park", "Parking", "Road"), try OSM for better accuracy
+    const genericTerms = ['car park', 'parking', 'road', 'street', 'highway', 'area', 'zone'];
+    const isGeneric = genericTerms.some(t => formattedAddress.toLowerCase() === t);
+    
+    if (isGeneric) {
+      console.log(`AWS result too generic ("${formattedAddress}"), trying OSM for better accuracy`);
+      try {
+        const osmResult = await geocodeWithOSM(queryAddress);
+        if (osmResult.confidence > 0) return osmResult;
+      } catch {}
+    }
+
     console.log(`Geocoding successful: ${formattedAddress} -> ${geohash} (confidence: ${confidence})`);
 
     return {
@@ -90,7 +108,7 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     // Fall back to OpenStreetMap if AWS Location fails
     try {
       console.log('Attempting OpenStreetMap fallback...');
-      return await geocodeWithOSM(address);
+      return await geocodeWithOSM(queryAddress || address);
     } catch (osmError) {
       console.error('OpenStreetMap fallback failed:', osmError);
       return DEFAULT_LOCATION;
