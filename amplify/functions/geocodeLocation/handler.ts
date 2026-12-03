@@ -30,12 +30,13 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     return DEFAULT_LOCATION;
   }
 
+  // Strip natural language prefixes BEFORE try block so catch can access queryAddress
+  const cleanAddress = address
+    .replace(/^(i am at|i'm at|i am|i'm|we are at|we're at|my location is|located at|near|close to|around)\s+/i, '')
+    .trim();
+  const queryAddress = cleanAddress || address;
+
   try {
-    // Strip common natural language prefixes that confuse geocoding
-    const cleanAddress = address
-      .replace(/^(i('m| am)|we('re| are)|i'm at|i am at|we are at|we're at|my location is|located at|near|close to|around)\s+/i, '')
-      .trim();
-    const queryAddress = cleanAddress || address;
     
     console.log(`Geocoding address: "${queryAddress}" (original: "${address}") with language: ${languageCode || 'en'}`);
 
@@ -76,8 +77,9 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     const formattedAddress = result.Title || result.Address?.Label || address;
 
     // Confidence: POI match = high, address match = medium
-    const confidence = result.PlaceType === 'PointOfInterest' ? 0.9
-                     : result.PlaceType === 'Address' ? 0.85
+    const placeType = result.PlaceType as string || '';
+    const confidence = placeType === 'PointOfInterest' ? 0.9
+                     : placeType === 'Address' ? 0.85
                      : 0.7;
 
     // Generic result fallback to OSM
