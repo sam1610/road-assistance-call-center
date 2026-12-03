@@ -869,7 +869,7 @@ export default function App() {
       });
 
       // Sort: active missions (DISPATCHED/ON_PROGRESS) first, then by date newest first
-      const statusPriority: Record<string,number> = { 'DISPATCHED':2, 'ON_PROGRESS':2, 'INTAKE':1, 'COMPLETED':0, 'RESOLVED':0, 'DONE':0 };
+      const statusPriority: Record<string,number> = { 'DISPATCHED':3, 'EN_ROUTE':3, 'ARRIVED_1_5KM':2, 'ON_PROGRESS':2, 'INTAKE':1, 'COMPLETED':0, 'RESOLVED':0, 'DONE':0 };
       items.sort((a, b) => {
         const pa = statusPriority[a.incidentStatus] ?? 1;
         const pb = statusPriority[b.incidentStatus] ?? 1;
@@ -916,18 +916,24 @@ export default function App() {
   }
   const driverStatusMeta: Record<string, { color: string; bg: string }> = {
     DISPATCHED:         { color: '#fbbf24', bg: '#451a03' },
+    EN_ROUTE:           { color: '#38bdf8', bg: '#0c1a2e' },
     ON_PROGRESS:        { color: '#38bdf8', bg: '#0c1a2e' },
     ARRIVED_1_5KM:      { color: '#a78bfa', bg: '#1e1b4b' },
+    ON_SITE:            { color: '#c084fc', bg: '#2e1065' },
     DONE:               { color: '#4ade80', bg: '#052e16' },
     COMPLETED:          { color: '#4ade80', bg: '#052e16' },
+    RESOLVED:           { color: '#4ade80', bg: '#052e16' },
     ESCALATED_TO_HUMAN: { color: '#f87171', bg: '#450a0a' },
   };
   const handleMissionStatusChange = async (row: EnrichedIncidentRow, newStatus: string) => {
     setLoading(true);
     try {
       // Map UI status to incident record status
-      const incidentStatus = newStatus === 'ON_PROGRESS' ? 'EN_ROUTE'
-                           : newStatus === 'DONE'        ? 'COMPLETED'
+      // Map UI values to incident status values
+      const incidentStatus = newStatus === 'ON_PROGRESS'   ? 'EN_ROUTE'
+                           : newStatus === 'ARRIVED_1_5KM' ? 'ARRIVED_1_5KM'
+                           : newStatus === 'ON_SITE'       ? 'ON_PROGRESS'
+                           : newStatus === 'DONE'          ? 'COMPLETED'
                            : newStatus;
       await handleUpdateIncidentStatusOrTruck(row, incidentStatus);
 
@@ -1294,11 +1300,15 @@ export default function App() {
                               onChange={(e) => { e.stopPropagation(); handleMissionStatusChange(row, e.target.value); }}
                               style={{ backgroundColor: meta.bg, color: meta.color, border: `1px solid ${meta.color}`, borderRadius: '4px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
                             >
-                              <option value="DISPATCHED">🚛 DISPATCHED</option>
-                              <option value="ON_PROGRESS">🔧 EN ROUTE</option>
-                              <option value="ARRIVED_1_5KM">📍 ARRIVED</option>
-                              <option value="DONE">✅ DONE → AVAILABLE</option>
-                              <option value="COMPLETED">✅ COMPLETED</option>
+                              {/* DISPATCHED is set by AI/Admin only — driver cannot change back */}
+                              <option value="DISPATCHED" disabled style={{color:'#475569'}}>
+                                🚛 DISPATCHED (set by system)
+                              </option>
+                              {/* Driver-settable statuses */}
+                              <option value="ON_PROGRESS">🔧 EN ROUTE — Heading to customer</option>
+                              <option value="ARRIVED_1_5KM">📍 ARRIVED — On site</option>
+                              <option value="ON_SITE">🔧 WORKING — Fixing vehicle</option>
+                              <option value="DONE">✅ DONE — Job complete, set truck Available</option>
                             </select>
                           </div>
                           {/* Detail grid */}
