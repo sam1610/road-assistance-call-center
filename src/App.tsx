@@ -1295,16 +1295,17 @@ export default function App() {
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
                             <code style={{ fontSize: '10px', color: '#475569' }}>{row.incidentId.slice(-10)}</code>
                             <select
-                              value={row.incidentStatus}
+                              value={
+                                // When DISPATCHED, show ON_PROGRESS as first driver option
+                                // so the select is functional (disabled option breaks controlled input)
+                                row.incidentStatus === 'DISPATCHED' ? 'ON_PROGRESS'
+                                : row.incidentStatus === 'EN_ROUTE' ? 'ON_PROGRESS'
+                                : row.incidentStatus
+                              }
                               onClick={(e) => e.stopPropagation()}
                               onChange={(e) => { e.stopPropagation(); handleMissionStatusChange(row, e.target.value); }}
                               style={{ backgroundColor: meta.bg, color: meta.color, border: `1px solid ${meta.color}`, borderRadius: '4px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
                             >
-                              {/* DISPATCHED is set by AI/Admin only — driver cannot change back */}
-                              <option value="DISPATCHED" disabled style={{color:'#475569'}}>
-                                🚛 DISPATCHED (set by system)
-                              </option>
-                              {/* Driver-settable statuses */}
                               <option value="ON_PROGRESS">🔧 EN ROUTE — Heading to customer</option>
                               <option value="ARRIVED_1_5KM">📍 ARRIVED — On site</option>
                               <option value="ON_SITE">🔧 WORKING — Fixing vehicle</option>
