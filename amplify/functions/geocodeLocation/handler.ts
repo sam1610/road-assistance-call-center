@@ -1,5 +1,5 @@
 import type { Schema } from '../../data/resource';
-import { GeoPlacesClient, GeocodeCommand } from '@aws-sdk/client-geo-places';
+import { GeoPlacesClient, SearchTextCommand } from '@aws-sdk/client-geo-places';
 import Geohash from 'latlon-geohash';
 
 // Initialize AWS Location Service client (new API - no Place Index needed!)
@@ -40,14 +40,16 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     console.log(`Geocoding address: "${queryAddress}" (original: "${address}") with language: ${languageCode || 'en'}`);
 
     // Use NEW AWS Location Service API (no Place Index required!)
-    const command = new GeocodeCommand({
+    // SearchTextCommand is designed for free-text POI/landmark search
+    // (much better for "IKEA Bahrain", "near Seef Mall", etc.)
+    const command = new SearchTextCommand({
       QueryText: queryAddress,
-      Language: languageCode || 'en', // 'en' or 'ar'
+      Language: languageCode || 'en',
       MaxResults: 1,
-      // Bias search results toward Bahrain (Manama center)
-      BiasPosition: [50.5860, 26.2285], // [longitude, latitude]
+      // Bias toward Bahrain center
+      BiasPosition: [50.5860, 26.2285],
       Filter: {
-        IncludeCountries: ['BHR'], // Restrict to Bahrain
+        IncludeCountries: ['BHR'],
       },
     });
 
@@ -56,8 +58,8 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
 
     // Check if we got results
     if (!response.ResultItems || response.ResultItems.length === 0) {
-      console.warn('No geocoding results found, trying OpenStreetMap fallback');
-      return await geocodeWithOSM(address);
+      console.warn('No SearchText results found, trying OSM fallback');
+      return await geocodeWithOSM(queryAddress);
     }
 
     // Extract first result
@@ -65,42 +67,33 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     const point = result.Position;
 
     if (!point || point.length < 2) {
-      console.error('Invalid geometry in result:', result);
-      return await geocodeWithOSM(address);
+      console.error('Invalid position in result:', result);
+      return await geocodeWithOSM(queryAddress);
     }
 
-    const [longitude, latitude] = point; // AWS Location returns [lon, lat]
-
-    // Generate 6-character geohash
+    const [longitude, latitude] = point;
     const geohash = Geohash.encode(latitude, longitude, 6);
-
-    // Extract formatted address
     const formattedAddress = result.Title || result.Address?.Label || address;
 
-    // Calculate confidence (new API uses different scoring)
-    const confidence = result.MapView ? 0.9 : 0.7;
+    // Confidence: POI match = high, address match = medium
+    const confidence = result.PlaceType === 'PointOfInterest' ? 0.9
+                     : result.PlaceType === 'Address' ? 0.85
+                     : 0.7;
 
-    // If result is too generic (just "Car Park", "Parking", "Road"), try OSM for better accuracy
+    // Generic result fallback to OSM
     const genericTerms = ['car park', 'parking', 'road', 'street', 'highway', 'area', 'zone'];
     const isGeneric = genericTerms.some(t => formattedAddress.toLowerCase() === t);
-    
     if (isGeneric) {
-      console.log(`AWS result too generic ("${formattedAddress}"), trying OSM for better accuracy`);
+      console.log(`Generic result ("${formattedAddress}"), trying OSM`);
       try {
         const osmResult = await geocodeWithOSM(queryAddress);
         if (osmResult.confidence > 0) return osmResult;
       } catch {}
     }
 
-    console.log(`Geocoding successful: ${formattedAddress} -> ${geohash} (confidence: ${confidence})`);
+    console.log(`SearchText successful: ${formattedAddress} (${result.PlaceType}) -> ${geohash} (confidence: ${confidence})`);
 
-    return {
-      latitude,
-      longitude,
-      geohash,
-      address: formattedAddress,
-      confidence
-    };
+    return { latitude, longitude, geohash, address: formattedAddress, confidence };
 
   } catch (error: any) {
     console.error('AWS Location Service error:', error.message || error);
