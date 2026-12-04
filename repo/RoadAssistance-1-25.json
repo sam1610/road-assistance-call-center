@@ -92,19 +92,6 @@
           "text": "BasicQueue"
         }
       },
-      "ee55ff66-aa77-bb88-cc99-ddeeff001133": {
-        "position": {
-          "x": 3929.6,
-          "y": -2081.6
-        },
-        "parameters": {
-          "ViewResource": {
-            "Id": {
-              "displayName": "AgentHandoffBrief"
-            }
-          }
-        }
-      },
       "dd44ee55-ff66-aa77-bb88-ccdd99001122": {
         "position": {
           "x": 3203.2,
@@ -473,12 +460,6 @@
         },
         "dynamicParams": []
       },
-      "a1b2c3d4-e5f6-7890-abcd-111111111111": {
-        "position": {
-          "x": 724.8,
-          "y": -988.8
-        }
-      },
       "6e1307e9-b499-4b62-a9a4-362c6f10b37b": {
         "position": {
           "x": 1141.6,
@@ -673,45 +654,6 @@
           {
             "NextAction": "AA000010-0000-0000-0000-000000000010",
             "ErrorType": "NoMatchingError"
-          }
-        ]
-      }
-    },
-    {
-      "Parameters": {
-        "ViewResource": {
-          "Id": "arn:aws:connect:us-east-1:559846026818:instance/7fc2e91f-1df5-4ecc-b4c6-b2635f9a7dd6/view/05258a88-09a6-4a46-a727-25ff777a5b72:$LATEST"
-        },
-        "InvocationTimeLimitSeconds": "60",
-        "ViewData": {}
-      },
-      "Identifier": "ee55ff66-aa77-bb88-cc99-ddeeff001133",
-      "Type": "ShowView",
-      "Transitions": {
-        "NextAction": "7fcb507b-a515-4517-aa8e-55e3f5065b06",
-        "Conditions": [
-          {
-            "NextAction": "7fcb507b-a515-4517-aa8e-55e3f5065b06",
-            "Condition": {
-              "Operator": "Equals",
-              "Operands": [
-                "Acknowledge"
-              ]
-            }
-          }
-        ],
-        "Errors": [
-          {
-            "NextAction": "7fcb507b-a515-4517-aa8e-55e3f5065b06",
-            "ErrorType": "NoMatchingCondition"
-          },
-          {
-            "NextAction": "7fcb507b-a515-4517-aa8e-55e3f5065b06",
-            "ErrorType": "NoMatchingError"
-          },
-          {
-            "NextAction": "7fcb507b-a515-4517-aa8e-55e3f5065b06",
-            "ErrorType": "TimeLimitExceeded"
           }
         ]
       }
@@ -1122,7 +1064,7 @@
       "Identifier": "8a96c0a3-0fd1-4555-a17b-a87edd2c73bd",
       "Type": "UpdateContactRecordingAndAnalyticsBehavior",
       "Transitions": {
-        "NextAction": "ccf83033-cfb3-4692-ac1b-834d536302c9",
+        "NextAction": "6e1307e9-b499-4b62-a9a4-362c6f10b37b",
         "Errors": [
           {
             "NextAction": "f0ccc9f9-cb94-40d0-835b-f7a0458756d8",
@@ -1241,22 +1183,6 @@
         "Errors": [
           {
             "NextAction": "0fdac729-4db2-4d6c-8fd9-587f26b1e95f",
-            "ErrorType": "NoMatchingError"
-          }
-        ]
-      }
-    },
-    {
-      "Parameters": {
-        "Text": "Please hold \u2014 you are being connected to a Road Assistance agent who has been briefed on your situation."
-      },
-      "Identifier": "a1b2c3d4-e5f6-7890-abcd-111111111111",
-      "Type": "MessageParticipant",
-      "Transitions": {
-        "NextAction": "6e1307e9-b499-4b62-a9a4-362c6f10b37b",
-        "Errors": [
-          {
-            "NextAction": "6e1307e9-b499-4b62-a9a4-362c6f10b37b",
             "ErrorType": "NoMatchingError"
           }
         ]
