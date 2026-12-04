@@ -908,7 +908,7 @@
     },
     {
       "Parameters": {
-        "Text": " "
+        "Text": "Welcome! Connecting you to Katie, your AI road assistance agent."
       },
       "Identifier": "1b0af47e-667b-460b-9719-8e7ed013319f",
       "Type": "MessageParticipant",
