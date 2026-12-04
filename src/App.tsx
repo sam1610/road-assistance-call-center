@@ -1309,20 +1309,41 @@ export default function App() {
                             <code style={{ fontSize: '10px', color: '#475569' }}>{row.incidentId.slice(-10)}</code>
                             <select
                               value={
-                                // When DISPATCHED, show ON_PROGRESS as first driver option
-                                // so the select is functional (disabled option breaks controlled input)
                                 row.incidentStatus === 'DISPATCHED' ? 'ON_PROGRESS'
                                 : row.incidentStatus === 'EN_ROUTE' ? 'ON_PROGRESS'
+                                : row.incidentStatus === 'COMPLETED' ? 'DONE'
+                                : row.incidentStatus === 'RESOLVED' ? 'DONE'
                                 : row.incidentStatus
                               }
+                              onMouseDown={(e) => e.stopPropagation()}
                               onClick={(e) => e.stopPropagation()}
-                              onChange={(e) => { e.stopPropagation(); handleMissionStatusChange(row, e.target.value); }}
-                              style={{ backgroundColor: meta.bg, color: meta.color, border: `1px solid ${meta.color}`, borderRadius: '4px', padding: '3px 8px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+                              onFocus={(e) => e.stopPropagation()}
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                e.preventDefault();
+                                handleMissionStatusChange(row, e.target.value);
+                              }}
+                              style={{
+                                backgroundColor: meta.bg,
+                                color: meta.color,
+                                border: `2px solid ${meta.color}`,
+                                borderRadius: '6px',
+                                padding: '5px 10px',
+                                fontSize: '12px',
+                                fontWeight: 700,
+                                cursor: 'pointer',
+                                position: 'relative',
+                                zIndex: 10,
+                                minWidth: '200px',
+                                appearance: 'auto',
+                                WebkitAppearance: 'auto',
+                                MozAppearance: 'auto',
+                              } as React.CSSProperties}
                             >
-                              <option value="ON_PROGRESS">🔧 EN ROUTE — Heading to customer</option>
+                              <option value="ON_PROGRESS">🔧 EN ROUTE</option>
                               <option value="ARRIVED_1_5KM">📍 ARRIVED — On site</option>
                               <option value="ON_SITE">🔧 WORKING — Fixing vehicle</option>
-                              <option value="DONE">✅ DONE — Job complete, set truck Available</option>
+                              <option value="DONE">✅ DONE → Truck Available</option>
                             </select>
                           </div>
                           {/* Detail grid */}
