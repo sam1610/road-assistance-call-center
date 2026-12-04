@@ -114,6 +114,7 @@ export default function App() {
   const [driverTruckStatus, setDriverTruckStatus]       = useState<Record<string,string>>({});
   const [selectedTruckForDispatch, setSelectedTruckForDispatch] = useState<string>('TRUCK-BHR-01');
   const [driverMissions, setDriverMissions]             = useState<EnrichedIncidentRow[]>([]);
+  const [updatingMissionId, setUpdatingMissionId]       = useState<string | null>(null);
   const [driverMissionsLoading, setDriverMissionsLoading] = useState(false);
   const [allIncidents, setAllIncidents] = useState<EnrichedIncidentRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -939,7 +940,7 @@ export default function App() {
     ESCALATED_TO_HUMAN: { color: '#f87171', bg: '#450a0a' },
   };
   const handleMissionStatusChange = async (row: EnrichedIncidentRow, newStatus: string) => {
-    setLoading(true);
+    setUpdatingMissionId(row.incidentId);
     try {
       // Map UI status to incident record status
       // Map UI values to incident status values
@@ -996,7 +997,7 @@ export default function App() {
         await fetchIncidents();
       }
     } catch (err: any) { addLog(`Mission update error: ${err.message}`); }
-    finally { setLoading(false); }
+    finally { setUpdatingMissionId(null); }
   };
 
   return (
@@ -1328,8 +1329,8 @@ export default function App() {
                                   <button
                                     key={btn.val}
                                     onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}
-                                    onClick={(e) => { e.stopPropagation(); e.preventDefault(); if (!isCurrent && !loading) handleMissionStatusChange(row, btn.val); }}
-                                    disabled={loading}
+                                    onClick={(e) => { e.stopPropagation(); e.preventDefault(); if (!isCurrent && updatingMissionId !== row.incidentId) handleMissionStatusChange(row, btn.val); }}
+                                    disabled={updatingMissionId === row.incidentId}
                                     style={{
                                       backgroundColor: isCurrent ? btn.color : '#1e293b',
                                       color: isCurrent ? '#0f172a' : '#64748b',
