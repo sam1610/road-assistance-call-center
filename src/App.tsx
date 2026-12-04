@@ -942,16 +942,16 @@ export default function App() {
   const handleMissionStatusChange = async (row: EnrichedIncidentRow, newStatus: string) => {
     setUpdatingMissionId(row.incidentId);
     try {
-      // Map UI status to incident record status
-      // Map UI values to incident status values
-      const incidentStatus = newStatus === 'ON_PROGRESS'   ? 'EN_ROUTE'
+      // Map dropdown value → DynamoDB incidentStatus value
+      const incidentStatus = newStatus === 'DISPATCHED'    ? 'DISPATCHED'
+                           : newStatus === 'EN_ROUTE'      ? 'EN_ROUTE'
                            : newStatus === 'ARRIVED_1_5KM' ? 'ARRIVED_1_5KM'
-                           : newStatus === 'ON_SITE'       ? 'ON_PROGRESS'
-                           : newStatus === 'DONE'          ? 'COMPLETED'
+                           : newStatus === 'ON_SITE'       ? 'ON_SITE'
+                           : newStatus === 'COMPLETED'     ? 'COMPLETED'
                            : newStatus;
       await handleUpdateIncidentStatusOrTruck(row, incidentStatus);
 
-      if (newStatus === 'DONE') {
+      if (newStatus === 'COMPLETED') {
         // 1. Reset truck to AVAILABLE — pass its own geohash (not customer's)
         //    updateTruckTelemetry will preserve existing GPS via the UpdateCommand fix.
         //    We pass a placeholder geohash; the handler will use the existing stored coords.
@@ -1295,84 +1295,71 @@ export default function App() {
                   {driverMyMissions.length === 0 && (
                     <p style={{ color: '#475569', fontSize: '13px' }}>No missions assigned to {selectedDriverTruck}.</p>
                   )}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '460px', overflowY: 'auto', paddingRight: '4px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '460px', overflowY: 'auto', paddingRight: '4px' }}>
                     {driverMyMissions.map((row) => {
                       const isSelected = (selectedMissionId ?? driverMyMissions[0]?.incidentId) === row.incidentId;
-                      const meta = driverStatusMeta[row.incidentStatus] ?? { color: '#94a3b8', bg: '#0f172a' };
+                      // Map stored incidentStatus to the dropdown value
+                      const selectValue =
+                        (row.incidentStatus === 'DISPATCHED' || row.incidentStatus === 'EN_ROUTE') ? 'DISPATCHED'
+                        : row.incidentStatus === 'ARRIVED_1_5KM' ? 'ARRIVED_1_5KM'
+                        : row.incidentStatus === 'ON_SITE' ? 'ON_SITE'
+                        : (row.incidentStatus === 'COMPLETED' || row.incidentStatus === 'RESOLVED') ? 'COMPLETED'
+                        : 'DISPATCHED';
                       return (
                         <div
                           key={row.incidentId}
                           onClick={() => setSelectedMissionId(row.incidentId)}
-                          style={{ backgroundColor: isSelected ? '#172554' : '#0f172a', border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`, borderRadius: '8px', padding: '12px', cursor: 'pointer' }}
+                          style={{ backgroundColor: isSelected ? '#172554' : '#0f172a', border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`, borderRadius: '6px', padding: '7px 10px', cursor: 'pointer', position: 'relative' }}
                         >
-                          {/* ID + status dropdown */}
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
-                            <code style={{ fontSize: '10px', color: '#475569' }}>{row.incidentId.slice(-10)}</code>
-                            {/* Status buttons - explicit, no dropdown issues */}
-                            <div
-                              style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}
+                          {/* ── Single info line ── */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap' }}>
+                            {/* Mission ID */}
+                            <code style={{ fontSize: '10px', color: '#475569', flexShrink: 0 }}>{row.incidentId.slice(-8)}</code>
+                            {/* Customer phone */}
+                            <span style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, flexShrink: 0 }}>{row.customerIdentifier}</span>
+                            {/* Plate */}
+                            <span style={{ fontSize: '11px', color: '#38bdf8', flexShrink: 0 }}>| {row.carPlate}</span>
+                            {/* Incident type */}
+                            <span style={{ fontSize: '11px', color: '#94a3b8', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              | {({
+                                FLAT_TIRE: 'Flat Tire', DEAD_BATTERY: 'Dead Battery',
+                                ENGINE_OVERHEAT: 'Engine Problem', LOCKED_OUT: 'Lock-out',
+                                ACCIDENT: 'Accident', TOW_NEEDED: 'Tow', OTHER: 'Other',
+                              } as Record<string,string>)[row.incidentType] ?? row.incidentType?.replace(/_/g, ' ')}
+                            </span>
+                            {/* Status dropdown — isolated from parent onClick */}
+                            <select
+                              value={selectValue}
+                              disabled={updatingMissionId === row.incidentId}
                               onMouseDown={(e) => e.stopPropagation()}
                               onClick={(e) => e.stopPropagation()}
+                              onChange={(e) => { e.stopPropagation(); handleMissionStatusChange(row, e.target.value); }}
+                              style={{
+                                position: 'relative',
+                                zIndex: 20,
+                                flexShrink: 0,
+                                backgroundColor: '#1e3a5f',
+                                color: '#e2e8f0',
+                                border: '1px solid #3b82f6',
+                                borderRadius: '4px',
+                                padding: '2px 4px',
+                                fontSize: '11px',
+                                cursor: 'pointer',
+                                outline: 'none',
+                                pointerEvents: 'auto',
+                              }}
                             >
-                              {[
-                                { val: 'ON_PROGRESS',   label: '🔧 EN ROUTE',  color: '#38bdf8' },
-                                { val: 'ARRIVED_1_5KM', label: '📍 ARRIVED',    color: '#a78bfa' },
-                                { val: 'ON_SITE',       label: '🔧 WORKING',   color: '#c084fc' },
-                                { val: 'DONE',          label: '✅ DONE',       color: '#4ade80' },
-                              ].map(btn => {
-                                const isCurrent =
-                                  (btn.val === 'ON_PROGRESS' && (row.incidentStatus === 'DISPATCHED' || row.incidentStatus === 'EN_ROUTE' || row.incidentStatus === 'ON_PROGRESS')) ||
-                                  (btn.val === 'ARRIVED_1_5KM' && row.incidentStatus === 'ARRIVED_1_5KM') ||
-                                  (btn.val === 'ON_SITE' && row.incidentStatus === 'ON_SITE') ||
-                                  (btn.val === 'DONE' && (row.incidentStatus === 'COMPLETED' || row.incidentStatus === 'RESOLVED' || row.incidentStatus === 'DONE'));
-                                return (
-                                  <button
-                                    key={btn.val}
-                                    onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}
-                                    onClick={(e) => { e.stopPropagation(); e.preventDefault(); if (!isCurrent && updatingMissionId !== row.incidentId) handleMissionStatusChange(row, btn.val); }}
-                                    disabled={updatingMissionId === row.incidentId}
-                                    style={{
-                                      backgroundColor: isCurrent ? btn.color : '#1e293b',
-                                      color: isCurrent ? '#0f172a' : '#64748b',
-                                      border: `1px solid ${isCurrent ? btn.color : '#334155'}`,
-                                      borderRadius: '4px',
-                                      padding: '3px 7px',
-                                      fontSize: '10px',
-                                      fontWeight: isCurrent ? 800 : 400,
-                                      cursor: isCurrent ? 'default' : 'pointer',
-                                      whiteSpace: 'nowrap',
-                                    }}
-                                  >
-                                    {btn.label}
-                                  </button>
-                                );
-                              })}
-                            </div>
+                              <option value="DISPATCHED">🚛 Dispatched</option>
+                              <option value="EN_ROUTE">🔧 En Route</option>
+                              <option value="ARRIVED_1_5KM">📍 Arrived</option>
+                              <option value="ON_SITE">🔧 Working</option>
+                              <option value="COMPLETED">✅ Done</option>
+                            </select>
                           </div>
-                          {/* Detail grid */}
-                          <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '10px', rowGap: '2px', fontSize: '12px' }}>
-                            <span style={{ color: '#64748b' }}>Customer</span>
-                            <span style={{ color: '#f8fafc', fontWeight: 600 }}>{row.customerIdentifier}</span>
-                            <span style={{ color: '#64748b' }}>Plate</span>
-                            <span style={{ color: '#38bdf8' }}>{row.carPlate}</span>
-                            <span style={{ color: '#64748b' }}>Incident</span>
-                            <span style={{ color: '#f8fafc' }}>{
-                              // Show human-readable label; map FLAT_TIRE→Flat Tire etc
-                              ({
-                                FLAT_TIRE: 'Flat Tire',
-                                DEAD_BATTERY: 'Dead Battery',
-                                ENGINE_OVERHEAT: 'Engine Problem',
-                                LOCKED_OUT: 'Locked Out',
-                                ACCIDENT: 'Accident',
-                                TOW_NEEDED: 'Tow Needed',
-                                OTHER: 'Other',
-                              } as Record<string,string>)[row.incidentType] ?? row.incidentType.replace(/_/g, ' ')
-                            }</span>
-                          </div>
-                          {/* AI résumé */}
+                          {/* ── Summary line ── */}
                           {row.llmChatSummary && row.llmChatSummary !== 'AI Agent triage in progress...' && (
-                            <div style={{ marginTop: '6px', paddingTop: '6px', borderTop: '1px solid #1e293b', fontSize: '11px', color: '#64748b' }}>
-                              {row.llmChatSummary.slice(0, 110)}{row.llmChatSummary.length > 110 ? '…' : ''}
+                            <div style={{ marginTop: '3px', fontSize: '10px', color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {row.llmChatSummary.slice(0, 120)}{row.llmChatSummary.length > 120 ? '…' : ''}
                             </div>
                           )}
                         </div>
