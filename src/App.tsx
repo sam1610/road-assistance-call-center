@@ -1329,7 +1329,8 @@ export default function App() {
                             </span>
                             {/* Status dropdown — isolated from parent onClick */}
                             <select
-                              value={selectValue}
+                              key={selectValue}
+                              defaultValue={selectValue}
                               disabled={updatingMissionId === row.incidentId}
                               onMouseDown={(e) => e.stopPropagation()}
                               onClick={(e) => e.stopPropagation()}
