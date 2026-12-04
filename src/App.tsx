@@ -1306,48 +1306,45 @@ export default function App() {
                         : (row.incidentStatus === 'COMPLETED' || row.incidentStatus === 'RESOLVED') ? 'COMPLETED'
                         : 'DISPATCHED';
                       return (
+                        // Outer wrapper: not clickable, just layout
                         <div
                           key={row.incidentId}
-                          onClick={() => setSelectedMissionId(row.incidentId)}
-                          style={{ backgroundColor: isSelected ? '#172554' : '#0f172a', border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`, borderRadius: '6px', padding: '7px 10px', cursor: 'pointer', position: 'relative' }}
+                          style={{ borderRadius: '6px', border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`, backgroundColor: isSelected ? '#172554' : '#0f172a', overflow: 'visible' }}
                         >
-                          {/* ── Single info line ── */}
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap' }}>
-                            {/* Mission ID */}
-                            <code style={{ fontSize: '10px', color: '#475569', flexShrink: 0 }}>{row.incidentId.slice(-8)}</code>
-                            {/* Customer phone */}
-                            <span style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, flexShrink: 0 }}>{row.customerIdentifier}</span>
-                            {/* Plate */}
-                            <span style={{ fontSize: '11px', color: '#38bdf8', flexShrink: 0 }}>| {row.carPlate}</span>
-                            {/* Incident type */}
-                            <span style={{ fontSize: '11px', color: '#94a3b8', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              | {({
-                                FLAT_TIRE: 'Flat Tire', DEAD_BATTERY: 'Dead Battery',
-                                ENGINE_OVERHEAT: 'Engine Problem', LOCKED_OUT: 'Lock-out',
-                                ACCIDENT: 'Accident', TOW_NEEDED: 'Tow', OTHER: 'Other',
-                              } as Record<string,string>)[row.incidentType] ?? row.incidentType?.replace(/_/g, ' ')}
-                            </span>
-                            {/* Status dropdown — isolated from parent onClick */}
+                          {/* Top row: info (clickable) + select (never clickable by parent) */}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px' }}>
+                            {/* Clickable info area */}
+                            <div
+                              onClick={() => setSelectedMissionId(row.incidentId)}
+                              style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, cursor: 'pointer', overflow: 'hidden' }}
+                            >
+                              <code style={{ fontSize: '10px', color: '#475569', flexShrink: 0 }}>{row.incidentId.slice(-8)}</code>
+                              <span style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, flexShrink: 0 }}>{row.customerIdentifier}</span>
+                              <span style={{ fontSize: '11px', color: '#38bdf8', flexShrink: 0 }}>| {row.carPlate}</span>
+                              <span style={{ fontSize: '11px', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                | {({
+                                  FLAT_TIRE: 'Flat Tire', DEAD_BATTERY: 'Dead Battery',
+                                  ENGINE_OVERHEAT: 'Engine Problem', LOCKED_OUT: 'Lock-out',
+                                  ACCIDENT: 'Accident', TOW_NEEDED: 'Tow', OTHER: 'Other',
+                                } as Record<string,string>)[row.incidentType] ?? row.incidentType?.replace(/_/g, ' ')}
+                              </span>
+                            </div>
+                            {/* Status select — completely outside the clickable div, never intercepted */}
                             <select
                               key={selectValue}
                               defaultValue={selectValue}
                               disabled={updatingMissionId === row.incidentId}
-                              onMouseDown={(e) => e.stopPropagation()}
-                              onClick={(e) => e.stopPropagation()}
-                              onChange={(e) => { e.stopPropagation(); handleMissionStatusChange(row, e.target.value); }}
+                              onChange={(e) => handleMissionStatusChange(row, e.target.value)}
                               style={{
-                                position: 'relative',
-                                zIndex: 20,
                                 flexShrink: 0,
                                 backgroundColor: '#1e3a5f',
                                 color: '#e2e8f0',
                                 border: '1px solid #3b82f6',
                                 borderRadius: '4px',
-                                padding: '2px 4px',
+                                padding: '3px 6px',
                                 fontSize: '11px',
                                 cursor: 'pointer',
                                 outline: 'none',
-                                pointerEvents: 'auto',
                               }}
                             >
                               <option value="DISPATCHED">🚛 Dispatched</option>
@@ -1357,9 +1354,12 @@ export default function App() {
                               <option value="COMPLETED">✅ Done</option>
                             </select>
                           </div>
-                          {/* ── Summary line ── */}
+                          {/* Summary line */}
                           {row.llmChatSummary && row.llmChatSummary !== 'AI Agent triage in progress...' && (
-                            <div style={{ marginTop: '3px', fontSize: '10px', color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <div
+                              onClick={() => setSelectedMissionId(row.incidentId)}
+                              style={{ padding: '0 10px 6px', fontSize: '10px', color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', cursor: 'pointer' }}
+                            >
                               {row.llmChatSummary.slice(0, 120)}{row.llmChatSummary.length > 120 ? '…' : ''}
                             </div>
                           )}
