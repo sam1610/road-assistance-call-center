@@ -737,13 +737,25 @@ export default function App() {
         {
           PK: `INC#${row.incidentId}`,
           SK: 'METADATA',
+          status: newStatus === 'COMPLETED' || newStatus === 'RESOLVED' ? 'RESOLVED'
+                : newStatus === 'ARRIVED_1_5KM' || newStatus === 'ON_PROGRESS' ? 'DISPATCHED'
+                : newStatus,
           GSI3PK: `TRUCK#${targetTruck}`,
           GSI3SK: `ACTIVE#${nowIso}#${row.incidentId}`,
           data: JSON.stringify({
-            ...row,
-            assignedTruckId: targetTruck,
-            incidentStatus: newStatus,
+            incidentId:        row.incidentId,
+            customerId:        row.customerIdentifier,
+            customerPhone:     row.customerIdentifier,
+            incidentPlate:     row.carPlate,
+            incidentType:      row.incidentType,
+            locationGeohash:   row.locationGeohash,
+            assignedTruckId:   targetTruck,
+            incidentStatus:    newStatus,
             dispatchTimestamp: nowIso,
+            estimatedArrivalMinutes: row.estimatedArrivalMinutes,
+            llmChatSummary:    row.llmChatSummary,
+            driverName:        row.driverName,
+            driverPhone:       row.driverPhone,
           }),
         },
         { authMode: 'apiKey' }
@@ -764,6 +776,7 @@ export default function App() {
       );
       setMapRefreshKey(k => k + 1); // repaint truck colour immediately
       await fetchIncidents();
+      await fetchDriverMissions(selectedDriverTruck); // refresh driver view immediately
     } catch (err: any) {
       addLog(`Update error: ${err.message}`);
     } finally {
