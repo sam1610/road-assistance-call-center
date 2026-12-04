@@ -153,7 +153,27 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   }
 
   const safePlateNumber  = normaliseString(plateNumber,  'UNKNOWN');
-  const safeIncidentType = normaliseString(incidentType, 'UNKNOWN');
+  // Map raw incidentType to canonical enum.
+  // If the AI passes 'OTHER' or 'UNKNOWN', try to infer from the description.
+  const INCIDENT_KEYWORDS: Record<string, string> = {
+    'flat tire': 'FLAT_TIRE', 'puncture': 'FLAT_TIRE', 'tyre': 'FLAT_TIRE',
+    'battery': 'DEAD_BATTERY', 'dead battery': 'DEAD_BATTERY', 'jump start': 'DEAD_BATTERY',
+    'overheat': 'ENGINE_OVERHEAT', 'engine': 'ENGINE_OVERHEAT', 'cooling': 'ENGINE_OVERHEAT',
+    'locked': 'LOCKED_OUT', 'lock': 'LOCKED_OUT', 'keys': 'LOCKED_OUT', 'lockout': 'LOCKED_OUT',
+    'accident': 'ACCIDENT', 'crash': 'ACCIDENT', 'collision': 'ACCIDENT',
+    'tow': 'TOW_NEEDED', 'towing': 'TOW_NEEDED',
+    'ac ': 'ENGINE_OVERHEAT', 'air condition': 'ENGINE_OVERHEAT', 'cooling system': 'ENGINE_OVERHEAT',
+    'belt': 'ENGINE_OVERHEAT', 'cut belt': 'ENGINE_OVERHEAT',
+    'fuel': 'OTHER', 'out of fuel': 'OTHER', 'petrol': 'OTHER',
+  };
+  let rawIncidentType = normaliseString(incidentType, 'UNKNOWN');
+  if (rawIncidentType === 'UNKNOWN' || rawIncidentType === 'OTHER') {
+    const descLower = (incidentDescription || '').toLowerCase();
+    for (const [keyword, mapped] of Object.entries(INCIDENT_KEYWORDS)) {
+      if (descLower.includes(keyword)) { rawIncidentType = mapped; break; }
+    }
+  }
+  const safeIncidentType = rawIncidentType;
   const safeGeohash      = normaliseString(locationGeohash, 'LOCATION_REQUIRED');
   const safeLanguage     = normaliseString(languagePreference, 'en');
 
