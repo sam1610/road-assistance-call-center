@@ -1307,44 +1307,46 @@ export default function App() {
                           {/* ID + status dropdown */}
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', gap: '8px' }}>
                             <code style={{ fontSize: '10px', color: '#475569' }}>{row.incidentId.slice(-10)}</code>
-                            <select
-                              value={
-                                row.incidentStatus === 'DISPATCHED' ? 'ON_PROGRESS'
-                                : row.incidentStatus === 'EN_ROUTE' ? 'ON_PROGRESS'
-                                : row.incidentStatus === 'COMPLETED' ? 'DONE'
-                                : row.incidentStatus === 'RESOLVED' ? 'DONE'
-                                : row.incidentStatus
-                              }
+                            {/* Status buttons - explicit, no dropdown issues */}
+                            <div
+                              style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}
                               onMouseDown={(e) => e.stopPropagation()}
                               onClick={(e) => e.stopPropagation()}
-                              onFocus={(e) => e.stopPropagation()}
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                e.preventDefault();
-                                handleMissionStatusChange(row, e.target.value);
-                              }}
-                              style={{
-                                backgroundColor: meta.bg,
-                                color: meta.color,
-                                border: `2px solid ${meta.color}`,
-                                borderRadius: '6px',
-                                padding: '5px 10px',
-                                fontSize: '12px',
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                                position: 'relative',
-                                zIndex: 10,
-                                minWidth: '200px',
-                                appearance: 'auto',
-                                WebkitAppearance: 'auto',
-                                MozAppearance: 'auto',
-                              } as React.CSSProperties}
                             >
-                              <option value="ON_PROGRESS">🔧 EN ROUTE</option>
-                              <option value="ARRIVED_1_5KM">📍 ARRIVED — On site</option>
-                              <option value="ON_SITE">🔧 WORKING — Fixing vehicle</option>
-                              <option value="DONE">✅ DONE → Truck Available</option>
-                            </select>
+                              {[
+                                { val: 'ON_PROGRESS',   label: '🔧 EN ROUTE',  color: '#38bdf8' },
+                                { val: 'ARRIVED_1_5KM', label: '📍 ARRIVED',    color: '#a78bfa' },
+                                { val: 'ON_SITE',       label: '🔧 WORKING',   color: '#c084fc' },
+                                { val: 'DONE',          label: '✅ DONE',       color: '#4ade80' },
+                              ].map(btn => {
+                                const isCurrent =
+                                  (btn.val === 'ON_PROGRESS' && (row.incidentStatus === 'DISPATCHED' || row.incidentStatus === 'EN_ROUTE' || row.incidentStatus === 'ON_PROGRESS')) ||
+                                  (btn.val === 'ARRIVED_1_5KM' && row.incidentStatus === 'ARRIVED_1_5KM') ||
+                                  (btn.val === 'ON_SITE' && row.incidentStatus === 'ON_SITE') ||
+                                  (btn.val === 'DONE' && (row.incidentStatus === 'COMPLETED' || row.incidentStatus === 'RESOLVED' || row.incidentStatus === 'DONE'));
+                                return (
+                                  <button
+                                    key={btn.val}
+                                    onMouseDown={(e) => { e.stopPropagation(); e.preventDefault(); }}
+                                    onClick={(e) => { e.stopPropagation(); e.preventDefault(); if (!isCurrent && !loading) handleMissionStatusChange(row, btn.val); }}
+                                    disabled={loading}
+                                    style={{
+                                      backgroundColor: isCurrent ? btn.color : '#1e293b',
+                                      color: isCurrent ? '#0f172a' : '#64748b',
+                                      border: `1px solid ${isCurrent ? btn.color : '#334155'}`,
+                                      borderRadius: '4px',
+                                      padding: '3px 7px',
+                                      fontSize: '10px',
+                                      fontWeight: isCurrent ? 800 : 400,
+                                      cursor: isCurrent ? 'default' : 'pointer',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    {btn.label}
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
                           {/* Detail grid */}
                           <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '10px', rowGap: '2px', fontSize: '12px' }}>
