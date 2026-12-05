@@ -64,46 +64,34 @@ export const handler: AppSyncResolverHandler<
   const customerLat = decoded.latitude;
   const customerLong = decoded.longitude;
 
-  // 2. Query ALL available trucks across the entire country.
-  //
-  // Strategy: fan-out parallel queries across every known 4-char geohash prefix
-  // for Bahrain. Amazon Location RouteMatrix then picks the closest by road distance.
-  // This avoids the single-zone limitation where a truck in an adjacent zone is
-  // missed simply because the customer's geohash prefix differs by one character.
-  //
-  // For production: replace this list with a country-level GSI scan or a dedicated
-  // "country" partition key (e.g. FLEET#AVAILABLE#BH) to avoid hardcoding prefixes.
-  const BAHRAIN_GEOHASH_PREFIXES = [
-    'theu', 'thev', 'theg', 'thes', 'thew', 'thet', 'they', 'thek',
-    'them', 'then', 'thep', 'theq', 'ther', 'thex', 'thez',
-  ];
+  // 2. Query ALL available trucks using EntityStatusIndex (GSI6).
+  //    entityType = TOW_TRUCK_STATUS, status = AVAILABLE
+  //    No geohash zone list needed — works anywhere in the world.
+  const allAvailableResults = await ddb.send(
+    new QueryCommand({
+      TableName: TABLE_NAME,
+      IndexName: 'EntityStatusIndex',
+      KeyConditionExpression: 'entityType = :et AND #st = :av',
+      ExpressionAttributeNames: { '#st': 'status' },
+      ExpressionAttributeValues: {
+        ':et': 'TOW_TRUCK_STATUS',
+        ':av': 'AVAILABLE',
+      },
+    })
+  ).catch(() => ({ Items: [] as any[] }));
 
-  const zoneResults = await Promise.all(
-    BAHRAIN_GEOHASH_PREFIXES.map((zone) =>
-      ddb.send(
-        new QueryCommand({
-          TableName: TABLE_NAME,
-          IndexName: 'FleetAvailabilityIndex',
-          KeyConditionExpression: 'GSI2PK = :pk',
-          ExpressionAttributeValues: { ':pk': `FLEET#AVAILABLE#${zone}` },
-        })
-      ).then((r) => r.Items ?? [])
-       .catch(() => [] as any[])
-    )
-  );
+  const candidateTrucks = allAvailableResults.Items ?? [];
 
-  const candidateTrucks = zoneResults.flat();
-
-  console.log(`[locateAndFindNearestTruck] Found ${candidateTrucks.length} available trucks across all Bahrain zones`);
+  console.log(`[locateAndFindNearestTruck] Found ${candidateTrucks.length} available trucks via EntityStatusIndex`);
 
   if (candidateTrucks.length === 0) {
-    console.warn('[locateAndFindNearestTruck] No available trucks in any zone');
-    return { 
-      truckId: null, 
-      estimatedArrivalMinutes: 0, 
+    console.warn('[locateAndFindNearestTruck] No available trucks found');
+    return {
+      truckId: null,
+      estimatedArrivalMinutes: 0,
       truckType: null,
       driverName: null,
-      driverPhone: null 
+      driverPhone: null,
     };
   }
 
