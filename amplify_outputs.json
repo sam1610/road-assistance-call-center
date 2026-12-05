@@ -1,9 +1,9 @@
 {
   "auth": {
-    "user_pool_id": "us-east-1_8VKPhFecu",
+    "user_pool_id": "us-east-1_bFWNC4WIi",
     "aws_region": "us-east-1",
-    "user_pool_client_id": "1k99ta915ccaoannro7f3k98u9",
-    "identity_pool_id": "us-east-1:2cb43d0a-695f-4100-993b-71279c95f0f6",
+    "user_pool_client_id": "3onvbvqvmcr36bo4an5tilnrcm",
+    "identity_pool_id": "us-east-1:f6b6188d-7cfb-4ea6-a735-a1502dc3142f",
     "mfa_methods": [],
     "standard_required_attributes": [
       "email",
@@ -29,9 +29,9 @@
     "unauthenticated_identities_enabled": true
   },
   "data": {
-    "url": "https://z4afwy7ze5ec5pukk6gspx3wxi.appsync-api.us-east-1.amazonaws.com/graphql",
+    "url": "https://hbdlmgeh3jh4dl4zwjssq4msea.appsync-api.us-east-1.amazonaws.com/graphql",
     "aws_region": "us-east-1",
-    "api_key": "da2-fndv6yeaqjhejl4vmux6lttbwu",
+    "api_key": "da2-v4ke5urgtvfeber6osnzbyjiaq",
     "default_authorization_type": "AWS_IAM",
     "authorization_types": [
       "API_KEY",
@@ -1085,6 +1085,14 @@
               "isRequired": true
             }
           }
+        },
+        "onAdminIncidentUpdate": {
+          "name": "onAdminIncidentUpdate",
+          "isArray": false,
+          "type": {
+            "nonModel": "IncidentLiveUpdate"
+          },
+          "isRequired": false
         }
       },
       "inputs": {

@@ -334,12 +334,30 @@ export default function App() {
   }, [fetchIncidents]);
 
   // ─── Admin dashboard real-time refresh ────────────────────────────────────
-  // ─── Real-time refresh for all three personas ───────────────────────────
-  // Poll every 15s — covers Admin, Customer, and Driver views.
-  // onIncidentLiveUpdate handles per-incident updates for the Customer view.
+  // ─── Real-time refresh: Admin subscription + 15s poll fallback ────────────
+  // onAdminIncidentUpdate fires for every publishIncidentLiveUpdate call (no filter).
+  // The 15s poll acts as a safety net for any events that slip through.
   useEffect(() => {
+    // Safety net poll — catches anything the subscription misses
     const poll = setInterval(() => { fetchIncidents(); }, 15000);
-    return () => clearInterval(poll);
+
+    // Subscription — instant push on new incidents and status changes
+    const sub = (client.subscriptions as any)
+      .onAdminIncidentUpdate({ authMode: 'apiKey' })
+      .subscribe({
+        next: (evt: any) => {
+          addLog(`LIVE → Incident ${evt?.incidentId} | ${evt?.incidentStatus}`);
+          fetchIncidents();
+          setMapRefreshKey(k => k + 1);
+        },
+        error: (err: any) => console.warn('[Admin Sub]', err),
+      });
+
+    return () => {
+      clearInterval(poll);
+      sub.unsubscribe();
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fetchIncidents]);
 
   // ─── Build customer list from incidents (customers who have had incidents) ──
