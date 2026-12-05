@@ -323,7 +323,6 @@ const schema = a.schema({
     .handler(a.handler.custom({ entry: './receive.js' }))
     .authorization((allow: any) => [
       allow.authenticated(),
-      allow.authenticated('identityPool'),
       allow.publicApiKey(),
     ]),
 
@@ -338,7 +337,6 @@ const schema = a.schema({
     .handler(a.handler.custom({ entry: './receive.js' }))
     .authorization((allow: any) => [
       allow.authenticated(),
-      allow.authenticated('identityPool'),
       allow.publicApiKey(),
     ]),
 
