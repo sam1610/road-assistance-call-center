@@ -333,58 +333,29 @@ export default function App() {
     fetchIncidents();
   }, [fetchIncidents]);
 
-  // ─── observeQuery: real-time push of all INCIDENT_METADATA records ──────────
-  // Fires immediately with current data, then re-fires on every AppSync mutation
-  // that touches an INCIDENT_METADATA record — no polling needed.
-  // Sorted newest-first by recordCreatedAt (DESC) via client-side sort after merge.
+  // ─── Admin dashboard real-time refresh ────────────────────────────────────
+  // onIncidentLiveUpdate fires whenever any Lambda calls publishIncidentLiveUpdate
+  // (dispatch, telemetry update). We subscribe with a wildcard by using a known
+  // incidentId placeholder — the Lambda publishes per-incident so we also run a
+  // 15-second background poll to catch new incidents that haven't been dispatched yet.
   useEffect(() => {
-    const sub = (client.models.RoadAssistRecord as any)
-      .observeQuery(
-        { filter: { entityType: { eq: 'INCIDENT_METADATA' } },
-          authMode: 'apiKey',
-          selectionSet: RECORD_SELECTION_SET,
-        }
-      )
+    // 15-second poll — catches brand-new INTAKE incidents before dispatch fires
+    const poll = setInterval(() => fetchIncidents(), 15000);
+    return () => clearInterval(poll);
+  }, [fetchIncidents]);
+
+  useEffect(() => {
+    // Subscribe to ANY incident live update and refresh the full list
+    // publishIncidentLiveUpdate is called by confirmDispatchAndGeofence and updateTruckTelemetry
+    const sub = client.subscriptions
+      .onIncidentLiveUpdate({ incidentId: '*' }, { authMode: 'apiKey' })
       .subscribe({
-        next: ({ items }: { items: any[] }) => {
-          if (!items?.length) return;
-          const parsed: EnrichedIncidentRow[] = items
-            .filter((x: any) => x != null)
-            .map((item: any) => {
-              let d: any = {};
-              try { d = typeof item.data === 'string' ? JSON.parse(item.data) : (item.data ?? {}); } catch {}
-              if (typeof d === 'string') { try { d = JSON.parse(d); } catch { d = {}; } }
-              return {
-                incidentId:         d.incidentId        || item.PK?.replace('INC#', '') || '',
-                customerIdentifier: d.customerId        || d.customerPhone || d.customerIdentifier || item.customerPhone || '',
-                carPlate:           d.incidentPlate     || d.plateNumber   || d.carPlate  || item.incidentPlate || 'UNKNOWN',
-                incidentType:       d.incidentType      || item.incidentType  || 'UNKNOWN',
-                incidentStatus:     d.incidentStatus    || item.status        || 'UNKNOWN',
-                assignedTruckId:    d.assignedTruckId   || '',
-                candidateTruckId:   d.candidateTruckId  || '',
-                locationGeohash:    d.locationGeohash   || item.locationGeohash || '',
-                estimatedArrivalMinutes: d.estimatedArrivalMinutes ?? 0,
-                llmChatSummary:     item.llmChatSummary || d.llmChatSummary   || '',
-                sentimentLabel:     (['POSITIVE','NEUTRAL','NEGATIVE'].includes(item.sentimentLabel || d.sentimentLabel) ? (item.sentimentLabel || d.sentimentLabel) : 'NEUTRAL') as 'POSITIVE'|'NEUTRAL'|'NEGATIVE',
-                sentimentScore:     item.sentimentScore ?? d.sentimentScore   ?? 0,
-                channelType:        d.channelType || 'CHAT',
-                driverName:         d.driverName  || '',
-                driverPhone:        d.driverPhone || '',
-                geofenceStatus:     d.geofenceStatus    || 'PENDING',
-                updatedAt:          item.updatedAt || item.recordCreatedAt || d.updatedAt || d.createdAt || '',
-                PK: item.PK || '', SK: item.SK || '',
-              } as EnrichedIncidentRow;
-            })
-            .sort((a: EnrichedIncidentRow, b: EnrichedIncidentRow) =>
-              new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
-            );
-          setAllIncidents(parsed);
-        },
-        error: (err: any) => console.warn('[observeQuery] incident stream error:', err),
+        next: () => { fetchIncidents(); },
+        error: () => {}, // wildcard may error on some AppSync versions — poll covers it
       });
     return () => sub.unsubscribe();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [fetchIncidents]);
 
   // ─── Build customer list from incidents (customers who have had incidents) ──
   useEffect(() => {

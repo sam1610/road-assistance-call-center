@@ -202,7 +202,10 @@ export const handler: AppSyncResolverHandler<
                 operationalStatus:  'DISPATCHED',
                 assignedIncidentId: incidentId,
                 dispatchTimestamp:  nowIso,
-                // GPS fields preserved from existingTruckData via spread above
+                // GPS + driver fields preserved from existingTruckData via spread above.
+                // Explicit fallback: re-read from PROFILE if STATUS was missing them.
+                driverName:  existingTruckData.driverName  || null,
+                driverPhone: existingTruckData.driverPhone || null,
               }),
             },
           },

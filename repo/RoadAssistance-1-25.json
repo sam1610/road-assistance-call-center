@@ -1101,10 +1101,10 @@
       "Identifier": "ff66aa77-bb88-cc99-dd00-eeff11223344",
       "Type": "MessageParticipant",
       "Transitions": {
-        "NextAction": "ccf83033-cfb3-4692-ac1b-834d536302c9",
+        "NextAction": "907c6794-3dad-416d-ae2d-4391a94222d4",
         "Errors": [
           {
-            "NextAction": "ccf83033-cfb3-4692-ac1b-834d536302c9",
+            "NextAction": "907c6794-3dad-416d-ae2d-4391a94222d4",
             "ErrorType": "NoMatchingError"
           }
         ]
