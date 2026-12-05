@@ -504,6 +504,18 @@
             "value": "VOICE"
           }
         ]
+      },
+      "LANG0001-0000-0000-0000-000000000001": {
+        "position": {
+          "x": 1900,
+          "y": -1550
+        }
+      },
+      "ARQU0001-0000-0000-0000-000000000001": {
+        "position": {
+          "x": 2100,
+          "y": -1700
+        }
       }
     },
     "Annotations": [
@@ -633,10 +645,10 @@
       "Identifier": "cc11dd22-ee33-ff44-aa55-bb6677889901",
       "Type": "MessageParticipant",
       "Transitions": {
-        "NextAction": "e3572082-ce83-454d-b303-10f24e55c718",
+        "NextAction": "LANG0001-0000-0000-0000-000000000001",
         "Errors": [
           {
-            "NextAction": "e3572082-ce83-454d-b303-10f24e55c718",
+            "NextAction": "LANG0001-0000-0000-0000-000000000001",
             "ErrorType": "NoMatchingError"
           }
         ]
@@ -1272,6 +1284,55 @@
           {
             "NextAction": "ff66aa77-bb88-cc99-dd00-eeff11223344",
             "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "languagePreference": {
+            "Name": "languagePreference",
+            "Type": "User Defined"
+          }
+        },
+        "ComparisonValue": "$.Attributes.languagePreference"
+      },
+      "Identifier": "LANG0001-0000-0000-0000-000000000001",
+      "Type": "Compare",
+      "Transitions": {
+        "NextAction": "e3572082-ce83-454d-b303-10f24e55c718",
+        "Conditions": [
+          {
+            "NextAction": "ARQU0001-0000-0000-0000-000000000001",
+            "Condition": {
+              "Operator": "Equals",
+              "Operands": [
+                "ar"
+              ]
+            }
+          }
+        ],
+        "Errors": [
+          {
+            "NextAction": "e3572082-ce83-454d-b303-10f24e55c718",
+            "ErrorType": "NoMatchingCondition"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "QueueId": "arn:aws:connect:us-east-1:559846026818:instance/7fc2e91f-1df5-4ecc-b4c6-b2635f9a7dd6/queue/8cc9ee04-e764-4ee7-9c51-944fc9d36bb5"
+      },
+      "Identifier": "ARQU0001-0000-0000-0000-000000000001",
+      "Type": "UpdateContactTargetQueue",
+      "Transitions": {
+        "NextAction": "7fcb507b-a515-4517-aa8e-55e3f5065b06",
+        "Errors": [
+          {
+            "NextAction": "AA000010-0000-0000-0000-000000000010",
+            "ErrorType": "NoMatchingError"
           }
         ]
       }
