@@ -778,7 +778,10 @@ export default function App() {
             incidentType:      row.incidentType,
             locationGeohash:   row.locationGeohash,
             assignedTruckId:   targetTruck,
-            incidentStatus:    newStatus,
+            // Keep incidentStatus in sync with top-level status field
+            incidentStatus:    newStatus === 'COMPLETED' || newStatus === 'RESOLVED' ? 'RESOLVED'
+                             : newStatus === 'ARRIVED_1_5KM' || newStatus === 'ON_PROGRESS' ? 'DISPATCHED'
+                             : newStatus,
             dispatchTimestamp: nowIso,
             estimatedArrivalMinutes: row.estimatedArrivalMinutes,
             llmChatSummary:    row.llmChatSummary,
