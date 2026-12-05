@@ -818,7 +818,11 @@
           "incidentDescription": "$.External.incidentDescription",
           "locationGeohash": "$.External.locationGeohash",
           "incidentId": "$.External.incidentId",
-          "membershipTier": "$.External.membershipTier"
+          "membershipTier": "$.External.membershipTier",
+          "languagePreference": {
+            "Value": "$.External.languagePreference",
+            "IsOptional": true
+          }
         },
         "TargetContact": "Current"
       },
@@ -1131,7 +1135,8 @@
             "channel": "$.Attributes.channel",
             "defaultPlate": "$.Attributes.defaultPlate",
             "sentimentLabel": "$.Attributes.sentimentLabel",
-            "llmChatSummary": "$.Attributes.llmChatSummary"
+            "llmChatSummary": "$.Attributes.llmChatSummary",
+            "languagePreference": "$.Attributes.languagePreference"
           },
           "ApplicationId": "fb8e884e-ac03-4256-8a4c-081f660b34b7",
           "Alias": "bPlukKlkDBEgAqBynufkc"
