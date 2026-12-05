@@ -175,12 +175,19 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   }
   const safeIncidentType = rawIncidentType;
   const safeGeohash      = normaliseString(locationGeohash, 'LOCATION_REQUIRED');
-  const safeLanguage     = normaliseString(languagePreference, 'en');
 
   let safeDescription = normaliseString(incidentDescription, 'None provided');
   if (!safeDescription || safeDescription.trim() === '') {
     safeDescription = 'None provided';
   }
+
+  // Detect Arabic: if description or any arg contains Arabic Unicode block characters,
+  // override languagePreference to 'ar' so the contact flow routes to ArabicSupport queue.
+  const ARABIC_REGEX = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+  const hasArabic = ARABIC_REGEX.test(safeDescription) ||
+                    ARABIC_REGEX.test(String(args.incidentType || '')) ||
+                    ARABIC_REGEX.test(String(args.languagePreference || ''));
+  const safeLanguage = hasArabic ? 'ar' : normaliseString(languagePreference, 'en');
 
   // Normalize phone number from contact attributes or fallback to customerIdentifier
   const normalizedPhone = normalizePhone(voicePhoneNumber || rawCustomerPhone);
