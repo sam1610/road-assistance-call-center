@@ -1342,8 +1342,12 @@ export default function App() {
                         // Outer wrapper: click opens the detail modal
                         <div
                           key={row.incidentId}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => { setSelectedMissionId(row.incidentId); setMissionModalRow(row); }}
-                          style={{ borderRadius: '6px', border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`, backgroundColor: isSelected ? '#172554' : '#0f172a', overflow: 'visible', cursor: 'pointer' }}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setSelectedMissionId(row.incidentId); setMissionModalRow(row); } }}
+                          onTouchEnd={(e) => { e.preventDefault(); setSelectedMissionId(row.incidentId); setMissionModalRow(row); }}
+                          style={{ borderRadius: '6px', border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`, backgroundColor: isSelected ? '#172554' : '#0f172a', overflow: 'visible', cursor: 'pointer', userSelect: 'none', WebkitTapHighlightColor: 'rgba(59,130,246,0.3)' }}
                         >
                           {/* Single info line — no interactive elements, entire card opens modal */}
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px' }}>
