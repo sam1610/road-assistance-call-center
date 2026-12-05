@@ -334,6 +334,59 @@ export default function App() {
     fetchIncidents();
   }, [fetchIncidents]);
 
+  // ─── observeQuery: real-time push of all INCIDENT_METADATA records ──────────
+  // Fires immediately with current data, then re-fires on every AppSync mutation
+  // that touches an INCIDENT_METADATA record — no polling needed.
+  // Sorted newest-first by recordCreatedAt (DESC) via client-side sort after merge.
+  useEffect(() => {
+    const sub = (client.models.RoadAssistRecord as any)
+      .observeQuery(
+        { filter: { entityType: { eq: 'INCIDENT_METADATA' } },
+          authMode: 'apiKey',
+          selectionSet: RECORD_SELECTION_SET,
+        }
+      )
+      .subscribe({
+        next: ({ items }: { items: any[] }) => {
+          if (!items?.length) return;
+          const parsed: EnrichedIncidentRow[] = items
+            .filter((x: any) => x != null)
+            .map((item: any) => {
+              let d: any = {};
+              try { d = typeof item.data === 'string' ? JSON.parse(item.data) : (item.data ?? {}); } catch {}
+              if (typeof d === 'string') { try { d = JSON.parse(d); } catch { d = {}; } }
+              return {
+                incidentId:         d.incidentId        || item.PK?.replace('INC#', '') || '',
+                customerIdentifier: d.customerId        || d.customerPhone || d.customerIdentifier || item.customerPhone || '',
+                carPlate:           d.incidentPlate     || d.plateNumber   || d.carPlate  || item.incidentPlate || 'UNKNOWN',
+                incidentType:       d.incidentType      || item.incidentType  || 'UNKNOWN',
+                incidentStatus:     d.incidentStatus    || item.status        || 'UNKNOWN',
+                assignedTruckId:    d.assignedTruckId   || '',
+                candidateTruckId:   d.candidateTruckId  || '',
+                locationGeohash:    d.locationGeohash   || item.locationGeohash || '',
+                estimatedArrivalMinutes: d.estimatedArrivalMinutes ?? 0,
+                llmChatSummary:     item.llmChatSummary || d.llmChatSummary   || '',
+                sentimentLabel:     (['POSITIVE','NEUTRAL','NEGATIVE'].includes(item.sentimentLabel || d.sentimentLabel) ? (item.sentimentLabel || d.sentimentLabel) : 'NEUTRAL') as 'POSITIVE'|'NEUTRAL'|'NEGATIVE',
+                sentimentScore:     item.sentimentScore ?? d.sentimentScore   ?? 0,
+                channelType:        d.channelType || 'CHAT',
+                driverName:         d.driverName  || '',
+                driverPhone:        d.driverPhone || '',
+                geofenceStatus:     d.geofenceStatus    || 'PENDING',
+                updatedAt:          item.updatedAt || item.recordCreatedAt || d.updatedAt || d.createdAt || '',
+                PK: item.PK || '', SK: item.SK || '',
+              } as EnrichedIncidentRow;
+            })
+            .sort((a: EnrichedIncidentRow, b: EnrichedIncidentRow) =>
+              new Date(b.updatedAt || 0).getTime() - new Date(a.updatedAt || 0).getTime()
+            );
+          setAllIncidents(parsed);
+        },
+        error: (err: any) => console.warn('[observeQuery] incident stream error:', err),
+      });
+    return () => sub.unsubscribe();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ─── Build customer list from incidents (customers who have had incidents) ──
   useEffect(() => {
     if (allIncidents.length === 0) return;
