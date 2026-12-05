@@ -266,7 +266,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
                 : existingProfile.data;
               
               customerName = phoneProfileData.customerName || phoneProfileData.driverName || 'Guest';
-              membershipTier = phoneProfileData.membershipTier || 'BASIC';
+              membershipTier = phoneProfileData.membershipTier || 'GUEST';
               
               // Check if this plate is registered under this customer
               const registeredCars: string[] = Array.isArray(phoneProfileData.cars) ? phoneProfileData.cars : [];
