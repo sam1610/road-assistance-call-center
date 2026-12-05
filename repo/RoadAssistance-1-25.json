@@ -819,10 +819,7 @@
           "locationGeohash": "$.External.locationGeohash",
           "incidentId": "$.External.incidentId",
           "membershipTier": "$.External.membershipTier",
-          "languagePreference": {
-            "Value": "$.External.languagePreference",
-            "IsOptional": true
-          }
+          "languagePreference": "$.External.languagePreference"
         },
         "TargetContact": "Current"
       },
