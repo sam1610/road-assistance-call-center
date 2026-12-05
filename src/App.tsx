@@ -1298,8 +1298,24 @@ export default function App() {
                     <option value="TRUCK-BHR-02">🚛 TRUCK-BHR-02 — Ali (Heavy Tow)</option>
                     <option value="TRUCK-BHR-03">🚛 TRUCK-BHR-03 — Mahmoud Jassim (Heavy Flatbed)</option>
                   </select>
-                  <button onClick={() => { fetchIncidents(); fetchDriverMissions(selectedDriverTruck); }} disabled={loading || driverMissionsLoading} style={{ backgroundColor: '#334155', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '13px' }}>
-                    {driverMissionsLoading ? '...' : '↻ Refresh'}
+                  <button
+                    disabled={loading}
+                    onClick={async () => {
+                      if (!window.confirm(`Set ${selectedDriverTruck} to AVAILABLE?`)) return;
+                      try {
+                        await client.mutations.updateTruckTelemetry(
+                          { truckId: selectedDriverTruck, locationGeohash: 'thev0z', operationalStatus: 'AVAILABLE' },
+                          { authMode: 'apiKey' }
+                        );
+                        setDriverTruckStatus(prev => ({ ...prev, [selectedDriverTruck]: 'AVAILABLE' }));
+                        setMapRefreshKey(k => k + 1);
+                        addLog(`🟢 ${selectedDriverTruck} manually reset to AVAILABLE`);
+                        await fetchDriverMissions(selectedDriverTruck);
+                      } catch (err: any) { addLog(`Reset error: ${err.message}`); }
+                    }}
+                    style={{ backgroundColor: '#16a34a', color: 'white', border: 'none', padding: '7px 14px', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600, whiteSpace: 'nowrap' }}
+                  >
+                    🟢 Set Available
                   </button>
                 </div>
               </div>
