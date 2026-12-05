@@ -27,6 +27,8 @@ interface TruckPosition {
   currentLat: number;
   currentLong: number;
   operationalStatus: string;
+  driverName: string;
+  driverPhone: string;
 }
 interface TruckMapProps {
   className?: string;
@@ -125,7 +127,9 @@ function parseTruckPayload(item: any): TruckPosition | null {
   }
   if (!lat || !lng) return null;
   const operationalStatus = p.operationalStatus ?? p.status ?? item.status ?? 'UNKNOWN';
-  return { truckId, currentLat: lat, currentLong: lng, operationalStatus };
+  const driverName  = p.driverName  || p.driver_name  || '';
+  const driverPhone = p.driverPhone || p.driver_phone || p.phone || '';
+  return { truckId, currentLat: lat, currentLong: lng, operationalStatus, driverName, driverPhone };
 }
 
 async function fetchTrucks(): Promise<TruckPosition[]> {
@@ -276,7 +280,7 @@ export default function TruckMap({ className, customerLat, customerLng, onLocate
     const map = mapRef.current;
     if (!map || !mapReady) return;
     const seen = new Set<string>();
-    trucks.forEach(({ truckId, currentLat, currentLong, operationalStatus }) => {
+    trucks.forEach(({ truckId, currentLat, currentLong, operationalStatus, driverName, driverPhone }) => {
       seen.add(truckId);
       const lngLat: [number, number] = [currentLong, currentLat];
       if (markersRef.current.has(truckId)) {
@@ -298,9 +302,11 @@ export default function TruckMap({ className, customerLat, customerLng, onLocate
         const el = makeTruckMarkerEl(operationalStatus);
         el.title = operationalStatus;
         const popupHtml = (lat: number, lng: number) =>
-          `<div style="font-family:system-ui;font-size:12px;line-height:1.7;min-width:140px">
+          `<div style="font-family:system-ui;font-size:12px;line-height:1.7;min-width:160px">
             <strong>${truckId}</strong><br/>
             Status:&nbsp;<strong style="color:${operationalStatus === 'AVAILABLE' ? '#16a34a' : operationalStatus === 'DISPATCHED' ? '#FF9900' : '#64748b'}">${operationalStatus}</strong><br/>
+            ${driverName  ? `🧑‍✈️&nbsp;<span style="color:#1e293b">${driverName}</span><br/>` : ''}
+            ${driverPhone ? `📞&nbsp;<a href="tel:${driverPhone}" style="color:#2563eb;text-decoration:none">${driverPhone}</a><br/>` : ''}
             <span style="color:#94a3b8;font-size:10px">${lat.toFixed(5)}, ${lng.toFixed(5)}</span>
           </div>`;
         const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
