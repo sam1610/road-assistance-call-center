@@ -95,17 +95,47 @@ export const handler: AppSyncResolverHandler<
     };
   }
 
-  // 3. Prepare Amazon Location Route Matrix [Long, Lat]
-  const departurePositions: number[][] = candidateTrucks.map((truck) => {
+  // 3. Parse coordinates for each truck
+  const trucksWithCoords = candidateTrucks.map((truck) => {
     const payload = typeof truck.data === 'string' ? JSON.parse(truck.data) : truck.data ?? {};
-    if (payload.currentLong !== undefined && payload.currentLat !== undefined) {
-      return [Number(payload.currentLong), Number(payload.currentLat)];
+    let lat: number, lng: number;
+    if (payload.currentLat !== undefined && payload.currentLong !== undefined) {
+      lat = Number(payload.currentLat);
+      lng = Number(payload.currentLong);
+    } else {
+      const coords = ngeohash.decode((payload.locationGeohash || locationGeohash).slice(0, 6));
+      lat = coords.latitude;
+      lng = coords.longitude;
     }
-    const truckCoords = ngeohash.decode(payload.locationGeohash || locationGeohash);
-    return [truckCoords.longitude, truckCoords.latitude];
+    return { truck, lat, lng };
   });
 
-  // 4. Execute AWS Location Service Calculator
+  // 3a. Haversine pre-filter — keep the 10 closest trucks by straight-line distance.
+  //     This caps the RouteMatrix call at 10 elements regardless of fleet size,
+  //     avoiding unnecessary Location Service charges and staying well within
+  //     the 350-departure API limit.
+  const PRE_FILTER_COUNT = 10;
+  const toRad = (d: number) => d * Math.PI / 180;
+  const haversine = (lat1: number, lng1: number, lat2: number, lng2: number): number => {
+    const R = 6371; // km
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
+  const shortlisted = trucksWithCoords
+    .map(t => ({ ...t, km: haversine(customerLat, customerLong, t.lat, t.lng) }))
+    .sort((a, b) => a.km - b.km)
+    .slice(0, PRE_FILTER_COUNT);
+
+  console.log(`[locateAndFindNearestTruck] Pre-filter: ${candidateTrucks.length} → ${shortlisted.length} trucks sent to RouteMatrix`);
+
+  const shortlistedTrucks = shortlisted.map(s => s.truck);
+  const departurePositions: number[][] = shortlisted.map(s => [s.lng, s.lat]);
+
+  // 4. Execute AWS Location Service RouteMatrix on the shortlist only
   let bestIndex = 0;
   let minDurationSeconds = Number.MAX_SAFE_INTEGER;
 
@@ -127,11 +157,12 @@ export const handler: AppSyncResolverHandler<
       }
     });
   } catch (err) {
-    console.warn('RouteMatrix fallback to first available truck:', err);
-    minDurationSeconds = 900; // 15 min fallback
+    console.warn('RouteMatrix fallback to closest by straight-line distance:', err);
+    bestIndex = 0; // shortlisted[0] is already the closest by haversine
+    minDurationSeconds = Math.round(shortlisted[0].km / 40 * 3600); // assume 40 km/h
   }
 
-  const winningTruck = candidateTrucks[bestIndex];
+  const winningTruck = shortlistedTrucks[bestIndex];
   const truckData = typeof winningTruck.data === 'string' ? JSON.parse(winningTruck.data) : winningTruck.data ?? {};
   const truckId = (winningTruck.PK as string).replace('TRUCK#', '');
   const etaMinutes = Math.max(1, Math.ceil(minDurationSeconds / 60));
