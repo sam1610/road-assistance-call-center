@@ -334,25 +334,13 @@ export default function App() {
   }, [fetchIncidents]);
 
   // ─── Admin dashboard real-time refresh ────────────────────────────────────
-  // ─── Admin Dashboard real-time subscription ─────────────────────────────
-  // onAdminIncidentUpdate receives ALL publishIncidentLiveUpdate events (no filter).
-  // syncIncidentAndMemory publishes on creation; confirmDispatch publishes on dispatch.
-  // fetchIncidents() uses GSI7 EntityDateIndex — no table scan.
+  // ─── Real-time refresh for all three personas ───────────────────────────
+  // Poll every 15s — covers Admin, Customer, and Driver views.
+  // onIncidentLiveUpdate handles per-incident updates for the Customer view.
   useEffect(() => {
-    if (activePersona !== 'ADMIN') return;
-    const sub = (client.subscriptions as any)
-      .onAdminIncidentUpdate({ authMode: 'apiKey' })
-      .subscribe({
-        next: (evt: any) => {
-          addLog(`ADMIN LIVE → Incident ${evt?.incidentId} | ${evt?.incidentStatus}`);
-          fetchIncidents();
-          setMapRefreshKey(k => k + 1);
-        },
-        error: (err: any) => console.warn('[Admin Sub]', err),
-      });
-    return () => sub.unsubscribe();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activePersona, fetchIncidents]);
+    const poll = setInterval(() => { fetchIncidents(); }, 15000);
+    return () => clearInterval(poll);
+  }, [fetchIncidents]);
 
   // ─── Build customer list from incidents (customers who have had incidents) ──
   useEffect(() => {
@@ -928,6 +916,12 @@ export default function App() {
   // ── Fetch driver missions whenever selected truck changes ────────────────
   useEffect(() => {
     fetchDriverMissions(selectedDriverTruck);
+  }, [selectedDriverTruck, fetchDriverMissions]);
+
+  // ── Poll driver missions every 15s so Driver view updates without manual refresh ──
+  useEffect(() => {
+    const poll = setInterval(() => fetchDriverMissions(selectedDriverTruck), 15000);
+    return () => clearInterval(poll);
   }, [selectedDriverTruck, fetchDriverMissions]);
   // ── Driver View derived state ────────────────────────────────────────────
   // Use direct GSI3 query results; fall back to in-memory filter if empty
