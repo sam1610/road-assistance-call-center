@@ -42,8 +42,17 @@ export const handler: AppSyncResolverHandler<
   // If the caller passes a stale incident geohash, preserve the truck's own coordinates.
   const isRealGpsUpdate = locationGeohash && locationGeohash !== 'theutx' && locationGeohash !== 'thev0z';
 
+  // When resetting to AVAILABLE, strip dispatch-specific fields from the data blob.
+  // assignedIncidentId and dispatchTimestamp belong in the INC# record, not here.
+  const isAvailable = operationalStatus === 'AVAILABLE';
+  const cleanedData = { ...existingData };
+  if (isAvailable) {
+    delete cleanedData.assignedIncidentId;
+    delete cleanedData.dispatchTimestamp;
+  }
+
   const updatedData = {
-    ...existingData,
+    ...cleanedData,
     truckId,
     operationalStatus,
     updatedAt: nowIso,
@@ -55,14 +64,24 @@ export const handler: AppSyncResolverHandler<
     } : {}),
   };
 
+  // When becoming AVAILABLE, also REMOVE GSI3 keys (clears TruckActiveIncidentIndex).
+  // When DISPATCHED, GSI3 is set by confirmDispatchAndGeofence — not here.
+  const updateExpression = isAvailable
+    ? `SET #status = :status, GSI2PK = :gsi2pk, GSI2SK = :gsi2sk,
+        #data = :data, recordCreatedAt = :ts,
+        createdAt = if_not_exists(createdAt, :ts),
+        updatedAt = :ts
+       REMOVE GSI3PK, GSI3SK`
+    : `SET #status = :status, GSI2PK = :gsi2pk, GSI2SK = :gsi2sk,
+        #data = :data, recordCreatedAt = :ts,
+        createdAt = if_not_exists(createdAt, :ts),
+        updatedAt = :ts`;
+
   await ddb.send(
     new UpdateCommand({
       TableName: TABLE_NAME,
       Key: { PK: `TRUCK#${truckId}`, SK: 'STATUS' },
-      UpdateExpression: `SET #status = :status, GSI2PK = :gsi2pk, GSI2SK = :gsi2sk,
-        #data = :data, recordCreatedAt = :ts,
-        createdAt = if_not_exists(createdAt, :ts),
-        updatedAt = :ts`,
+      UpdateExpression: updateExpression,
       ExpressionAttributeNames: { '#status': 'status', '#data': 'data' },
       ExpressionAttributeValues: {
         ':status':  operationalStatus,
