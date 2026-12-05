@@ -114,6 +114,7 @@ export default function App() {
   const [selectedTruckForDispatch, setSelectedTruckForDispatch] = useState<string>('TRUCK-BHR-01');
   const [driverMissions, setDriverMissions]             = useState<EnrichedIncidentRow[]>([]);
   const [updatingMissionId, setUpdatingMissionId]       = useState<string | null>(null);
+  const [missionModalRow, setMissionModalRow]           = useState<EnrichedIncidentRow | null>(null);
   const [driverMissionsLoading, setDriverMissionsLoading] = useState(false);
   const [allIncidents, setAllIncidents] = useState<EnrichedIncidentRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -1338,17 +1339,17 @@ export default function App() {
                         : (row.incidentStatus === 'COMPLETED' || row.incidentStatus === 'RESOLVED') ? 'COMPLETED'
                         : 'DISPATCHED';
                       return (
-                        // Outer wrapper: not clickable, just layout
+                        // Outer wrapper: click opens the detail modal
                         <div
                           key={row.incidentId}
-                          style={{ borderRadius: '6px', border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`, backgroundColor: isSelected ? '#172554' : '#0f172a', overflow: 'visible' }}
+                          onClick={() => { setSelectedMissionId(row.incidentId); setMissionModalRow(row); }}
+                          style={{ borderRadius: '6px', border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`, backgroundColor: isSelected ? '#172554' : '#0f172a', overflow: 'visible', cursor: 'pointer' }}
                         >
-                          {/* Top row: info (clickable) + select (never clickable by parent) */}
+                          {/* Top row: info + select */}
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px' }}>
-                            {/* Clickable info area */}
+                            {/* Info area */}
                             <div
-                              onClick={() => setSelectedMissionId(row.incidentId)}
-                              style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, cursor: 'pointer', overflow: 'hidden' }}
+                              style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, overflow: 'hidden' }}
                             >
                               <code style={{ fontSize: '10px', color: '#475569', flexShrink: 0 }}>{row.incidentId.slice(-8)}</code>
                               <span style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, flexShrink: 0 }}>{row.customerIdentifier}</span>
@@ -1401,9 +1402,113 @@ export default function App() {
                   </div>
                 </div>
               </div>
+
+            {/* ── Mission Detail Modal ───────────────────────────────────────── */}
+            {missionModalRow && (
+              <div
+                onClick={() => setMissionModalRow(null)}
+                style={{
+                  position: 'fixed', inset: 0, zIndex: 1000,
+                  backgroundColor: 'rgba(0,0,0,0.65)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  style={{
+                    backgroundColor: '#1e293b', borderRadius: '12px',
+                    border: '1px solid #3b82f6', padding: '24px',
+                    minWidth: '340px', maxWidth: '480px', width: '90vw',
+                    color: '#f8fafc', boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+                  }}
+                >
+                  {/* Header */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#38bdf8' }}>📋 Mission Details</span>
+                    <button onClick={() => setMissionModalRow(null)}
+                      style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '18px', cursor: 'pointer', lineHeight: 1 }}>✕</button>
+                  </div>
+
+                  {/* Detail grid */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: '14px', rowGap: '8px', fontSize: '13px', marginBottom: '16px' }}>
+                    <span style={{ color: '#64748b' }}>Incident</span>
+                    <code style={{ color: '#94a3b8' }}>{missionModalRow.incidentId}</code>
+                    <span style={{ color: '#64748b' }}>Customer</span>
+                    <span style={{ fontWeight: 600 }}>{missionModalRow.customerIdentifier}</span>
+                    <span style={{ color: '#64748b' }}>Plate</span>
+                    <span style={{ color: '#38bdf8', fontWeight: 600 }}>{missionModalRow.carPlate}</span>
+                    <span style={{ color: '#64748b' }}>Type</span>
+                    <span>{({
+                      FLAT_TIRE: 'Flat Tire', DEAD_BATTERY: 'Dead Battery',
+                      ENGINE_OVERHEAT: 'Engine Problem', LOCKED_OUT: 'Lock-out',
+                      ACCIDENT: 'Accident', TOW_NEEDED: 'Tow Needed', OTHER: 'Other',
+                    } as Record<string,string>)[missionModalRow.incidentType] ?? missionModalRow.incidentType?.replace(/_/g, ' ')}</span>
+                    <span style={{ color: '#64748b' }}>Location</span>
+                    <span style={{ color: '#94a3b8', fontSize: '11px' }}>{missionModalRow.locationGeohash || '—'}</span>
+                    <span style={{ color: '#64748b' }}>ETA</span>
+                    <span style={{ color: '#fbbf24' }}>{missionModalRow.estimatedArrivalMinutes} min</span>
+                  </div>
+
+                  {/* Summary */}
+                  {missionModalRow.llmChatSummary && missionModalRow.llmChatSummary !== 'AI Agent triage in progress...' && (
+                    <div style={{ fontSize: '12px', color: '#94a3b8', backgroundColor: '#0f172a', borderRadius: '6px', padding: '10px', marginBottom: '16px', lineHeight: 1.5 }}>
+                      {missionModalRow.llmChatSummary}
+                    </div>
+                  )}
+
+                  {/* Status dropdown */}
+                  <div style={{ marginBottom: '20px' }}>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '6px' }}>Update Mission Status</div>
+                    <select
+                      key={missionModalRow.incidentId + '_' + missionModalRow.incidentStatus}
+                      defaultValue={
+                        (missionModalRow.incidentStatus === 'DISPATCHED' || missionModalRow.incidentStatus === 'EN_ROUTE') ? 'DISPATCHED'
+                        : missionModalRow.incidentStatus === 'ARRIVED_1_5KM' ? 'ARRIVED_1_5KM'
+                        : missionModalRow.incidentStatus === 'ON_SITE' ? 'ON_SITE'
+                        : (missionModalRow.incidentStatus === 'COMPLETED' || missionModalRow.incidentStatus === 'RESOLVED') ? 'COMPLETED'
+                        : 'DISPATCHED'
+                      }
+                      disabled={updatingMissionId === missionModalRow.incidentId}
+                      onChange={(e) => {
+                        handleMissionStatusChange(missionModalRow, e.target.value);
+                        // Update the modal row's displayed status optimistically
+                        setMissionModalRow(prev => prev ? { ...prev, incidentStatus: e.target.value } : null);
+                      }}
+                      style={{
+                        width: '100%',
+                        backgroundColor: '#0f172a',
+                        color: '#e2e8f0',
+                        border: '1px solid #3b82f6',
+                        borderRadius: '6px',
+                        padding: '8px 12px',
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                        outline: 'none',
+                      }}
+                    >
+                      <option value="DISPATCHED">🚛 Dispatched — En route to customer</option>
+                      <option value="EN_ROUTE">🔧 En Route — Heading to location</option>
+                      <option value="ARRIVED_1_5KM">📍 Arrived — Within 1.5 km</option>
+                      <option value="ON_SITE">🔧 Working — On site</option>
+                      <option value="COMPLETED">✅ Done — Job completed</option>
+                    </select>
+                    {updatingMissionId === missionModalRow.incidentId && (
+                      <div style={{ fontSize: '11px', color: '#fbbf24', marginTop: '6px' }}>Updating…</div>
+                    )}
+                  </div>
+
+                  {/* Close button */}
+                  <button
+                    onClick={() => setMissionModalRow(null)}
+                    style={{ width: '100%', backgroundColor: '#334155', color: '#f8fafc', border: 'none', borderRadius: '6px', padding: '10px', fontSize: '13px', cursor: 'pointer', fontWeight: 600 }}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
             </div>
           )}
-
           {/* ═══════════════════════════════════════════════════════════════════
               PERSONA 3: CALL CENTER ADMIN / HUMAN AGENT VIEW
           ════════════════════════════════════════════════════════════════════ */}
