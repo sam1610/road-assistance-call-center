@@ -505,13 +505,13 @@
           }
         ]
       },
-      "LANG0001-0000-0000-0000-000000000001": {
+      "907c6794-3dad-416d-ae2d-4391a94222d4": {
         "position": {
           "x": 1900,
           "y": -1550
         }
       },
-      "ARQU0001-0000-0000-0000-000000000001": {
+      "43826be3-0997-440f-965f-92e82bfd2305": {
         "position": {
           "x": 2100,
           "y": -1700
@@ -645,10 +645,10 @@
       "Identifier": "cc11dd22-ee33-ff44-aa55-bb6677889901",
       "Type": "MessageParticipant",
       "Transitions": {
-        "NextAction": "LANG0001-0000-0000-0000-000000000001",
+        "NextAction": "907c6794-3dad-416d-ae2d-4391a94222d4",
         "Errors": [
           {
-            "NextAction": "LANG0001-0000-0000-0000-000000000001",
+            "NextAction": "907c6794-3dad-416d-ae2d-4391a94222d4",
             "ErrorType": "NoMatchingError"
           }
         ]
@@ -1298,13 +1298,13 @@
         },
         "ComparisonValue": "$.Attributes.languagePreference"
       },
-      "Identifier": "LANG0001-0000-0000-0000-000000000001",
+      "Identifier": "907c6794-3dad-416d-ae2d-4391a94222d4",
       "Type": "Compare",
       "Transitions": {
         "NextAction": "e3572082-ce83-454d-b303-10f24e55c718",
         "Conditions": [
           {
-            "NextAction": "ARQU0001-0000-0000-0000-000000000001",
+            "NextAction": "43826be3-0997-440f-965f-92e82bfd2305",
             "Condition": {
               "Operator": "Equals",
               "Operands": [
@@ -1325,7 +1325,7 @@
       "Parameters": {
         "QueueId": "arn:aws:connect:us-east-1:559846026818:instance/7fc2e91f-1df5-4ecc-b4c6-b2635f9a7dd6/queue/8cc9ee04-e764-4ee7-9c51-944fc9d36bb5"
       },
-      "Identifier": "ARQU0001-0000-0000-0000-000000000001",
+      "Identifier": "43826be3-0997-440f-965f-92e82bfd2305",
       "Type": "UpdateContactTargetQueue",
       "Transitions": {
         "NextAction": "7fcb507b-a515-4517-aa8e-55e3f5065b06",
