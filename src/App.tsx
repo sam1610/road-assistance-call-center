@@ -334,28 +334,25 @@ export default function App() {
   }, [fetchIncidents]);
 
   // ─── Admin dashboard real-time refresh ────────────────────────────────────
-  // onIncidentLiveUpdate fires whenever any Lambda calls publishIncidentLiveUpdate
-  // (dispatch, telemetry update). We subscribe with a wildcard by using a known
-  // incidentId placeholder — the Lambda publishes per-incident so we also run a
-  // 15-second background poll to catch new incidents that haven't been dispatched yet.
+  // ─── Admin Dashboard real-time subscription ─────────────────────────────
+  // onAdminIncidentUpdate receives ALL publishIncidentLiveUpdate events (no filter).
+  // syncIncidentAndMemory publishes on creation; confirmDispatch publishes on dispatch.
+  // fetchIncidents() uses GSI7 EntityDateIndex — no table scan.
   useEffect(() => {
-    // 15-second poll — catches brand-new INTAKE incidents before dispatch fires
-    const poll = setInterval(() => fetchIncidents(), 15000);
-    return () => clearInterval(poll);
-  }, [fetchIncidents]);
-
-  useEffect(() => {
-    // Subscribe to ANY incident live update and refresh the full list
-    // publishIncidentLiveUpdate is called by confirmDispatchAndGeofence and updateTruckTelemetry
-    const sub = client.subscriptions
-      .onIncidentLiveUpdate({ incidentId: '*' }, { authMode: 'apiKey' })
+    if (activePersona !== 'ADMIN') return;
+    const sub = (client.subscriptions as any)
+      .onAdminIncidentUpdate({ authMode: 'apiKey' })
       .subscribe({
-        next: () => { fetchIncidents(); },
-        error: () => {}, // wildcard may error on some AppSync versions — poll covers it
+        next: (evt: any) => {
+          addLog(`ADMIN LIVE → Incident ${evt?.incidentId} | ${evt?.incidentStatus}`);
+          fetchIncidents();
+          setMapRefreshKey(k => k + 1);
+        },
+        error: (err: any) => console.warn('[Admin Sub]', err),
       });
     return () => sub.unsubscribe();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fetchIncidents]);
+  }, [activePersona, fetchIncidents]);
 
   // ─── Build customer list from incidents (customers who have had incidents) ──
   useEffect(() => {

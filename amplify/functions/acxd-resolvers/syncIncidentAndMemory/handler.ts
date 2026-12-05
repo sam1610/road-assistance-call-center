@@ -419,6 +419,31 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
       })
     );
     console.log(`[syncIncidentAndMemory] Created incident ${incidentId} type="${safeIncidentType}" plate="${safePlateNumber}".`);
+
+    // Publish to AppSync so the Admin Dashboard receives this new incident in real time
+    const APPSYNC_URL = process.env.APPSYNC_ENDPOINT;
+    const APPSYNC_KEY = process.env.APPSYNC_API_KEY;
+    if (APPSYNC_URL && APPSYNC_KEY) {
+      try {
+        await fetch(APPSYNC_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
+          body: JSON.stringify({
+            query: `mutation Pub($id:String!,$st:String!,$gh:String!,$eta:Int!){
+              publishIncidentLiveUpdate(incidentId:$id,incidentStatus:$st,truckLocationGeohash:$gh,etaMinutes:$eta){incidentId}
+            }`,
+            variables: {
+              id: incidentId,
+              st: 'INTAKE',
+              gh: safeGeohash !== 'LOCATION_REQUIRED' ? safeGeohash : 'thev0z',
+              eta: 0,
+            },
+          }),
+        });
+      } catch (err) {
+        console.warn('[syncIncidentAndMemory] publishIncidentLiveUpdate failed:', err);
+      }
+    }
   }
 
   // For lookup-only mode (no plate provided), return first registered car

@@ -199,6 +199,7 @@ const schema = a.schema({
       truckId: a.string().required(),
     })
     .returns(a.ref('DispatchConfirmation'))
+
     .authorization((allow: any ) => [
       allow.authenticated(),
       allow.authenticated('identityPool'),
@@ -320,7 +321,26 @@ const schema = a.schema({
     .for(a.ref('publishIncidentLiveUpdate'))
     .arguments({ incidentId: a.string().required() })
     .handler(a.handler.custom({ entry: './receive.js' }))
-    .authorization(allow => [allow.authenticated()]),
+    .authorization((allow: any) => [
+      allow.authenticated(),
+      allow.authenticated('identityPool'),
+      allow.publicApiKey(),
+    ]),
+
+  /**
+   * Admin broadcast subscription — receives ALL incident events regardless of incidentId.
+   * Used by the Admin Dashboard to get real-time pushes for every new and updated incident.
+   * No filter argument so AppSync fans out every publishIncidentLiveUpdate call.
+   */
+  onAdminIncidentUpdate: a
+    .subscription()
+    .for(a.ref('publishIncidentLiveUpdate'))
+    .handler(a.handler.custom({ entry: './receive.js' }))
+    .authorization((allow: any) => [
+      allow.authenticated(),
+      allow.authenticated('identityPool'),
+      allow.publicApiKey(),
+    ]),
 
   // ─── Main Model ────────────────────────────────────────────────────────────
 

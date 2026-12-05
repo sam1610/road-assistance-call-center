@@ -1,17 +1,24 @@
+import { util, extensions } from '@aws-appsync/utils';
+
 /**
- * Subscription handler (AppSync JS resolver) for onIncidentLiveUpdate.
+ * Subscription handler for both onIncidentLiveUpdate and onAdminIncidentUpdate.
  *
- * This is a passthrough that simply returns the event context so AppSync
- * can fan out the payload to all connected subscribers. The incidentId
- * argument is used by AppSync for server-side filtering automatically
- * because it matches the field name in the IncidentLiveUpdate return type.
- *
- * Requirements: 6.9
+ * - onIncidentLiveUpdate: called with incidentId argument → filters to that incident only
+ * - onAdminIncidentUpdate: called with no arguments → receives ALL incident events
  */
-export function request(ctx) {
-  return {};
+export function request() {
+  return { payload: null };
 }
 
 export function response(ctx) {
-  return ctx.result;
+  // Only apply filter when incidentId argument is provided (onIncidentLiveUpdate).
+  // onAdminIncidentUpdate has no arguments so ctx.args.incidentId is undefined —
+  // in that case skip the filter and fan out to all Admin subscribers.
+  if (ctx.args?.incidentId) {
+    const filter = {
+      incidentId: { eq: ctx.args.incidentId },
+    };
+    extensions.setSubscriptionFilter(util.transform.toSubscriptionFilter(filter));
+  }
+  return null;
 }
