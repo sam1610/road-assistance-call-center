@@ -1345,47 +1345,28 @@ export default function App() {
                           onClick={() => { setSelectedMissionId(row.incidentId); setMissionModalRow(row); }}
                           style={{ borderRadius: '6px', border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`, backgroundColor: isSelected ? '#172554' : '#0f172a', overflow: 'visible', cursor: 'pointer' }}
                         >
-                          {/* Top row: info + select */}
+                          {/* Single info line — no interactive elements, entire card opens modal */}
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px' }}>
-                            {/* Info area */}
-                            <div
-                              style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1, overflow: 'hidden' }}
-                            >
-                              <code style={{ fontSize: '10px', color: '#475569', flexShrink: 0 }}>{row.incidentId.slice(-8)}</code>
-                              <span style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, flexShrink: 0 }}>{row.customerIdentifier}</span>
-                              <span style={{ fontSize: '11px', color: '#38bdf8', flexShrink: 0 }}>| {row.carPlate}</span>
-                              <span style={{ fontSize: '11px', color: '#94a3b8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                | {({
-                                  FLAT_TIRE: 'Flat Tire', DEAD_BATTERY: 'Dead Battery',
-                                  ENGINE_OVERHEAT: 'Engine Problem', LOCKED_OUT: 'Lock-out',
-                                  ACCIDENT: 'Accident', TOW_NEEDED: 'Tow', OTHER: 'Other',
-                                } as Record<string,string>)[row.incidentType] ?? row.incidentType?.replace(/_/g, ' ')}
-                              </span>
-                            </div>
-                            {/* Status select — completely outside the clickable div, never intercepted */}
-                            <select
-                              key={selectValue}
-                              defaultValue={selectValue}
-                              disabled={updatingMissionId === row.incidentId}
-                              onChange={(e) => handleMissionStatusChange(row, e.target.value)}
-                              style={{
-                                flexShrink: 0,
-                                backgroundColor: '#1e3a5f',
-                                color: '#e2e8f0',
-                                border: '1px solid #3b82f6',
-                                borderRadius: '4px',
-                                padding: '3px 6px',
-                                fontSize: '11px',
-                                cursor: 'pointer',
-                                outline: 'none',
-                              }}
-                            >
-                              <option value="DISPATCHED">🚛 Dispatched</option>
-                              <option value="EN_ROUTE">🔧 En Route</option>
-                              <option value="ARRIVED_1_5KM">📍 Arrived</option>
-                              <option value="ON_SITE">🔧 Working</option>
-                              <option value="COMPLETED">✅ Done</option>
-                            </select>
+                            <code style={{ fontSize: '10px', color: '#475569', flexShrink: 0 }}>{row.incidentId.slice(-8)}</code>
+                            <span style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, flexShrink: 0 }}>{row.customerIdentifier}</span>
+                            <span style={{ fontSize: '11px', color: '#38bdf8', flexShrink: 0 }}>| {row.carPlate}</span>
+                            <span style={{ fontSize: '11px', color: '#94a3b8', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              | {({
+                                FLAT_TIRE: 'Flat Tire', DEAD_BATTERY: 'Dead Battery',
+                                ENGINE_OVERHEAT: 'Engine Problem', LOCKED_OUT: 'Lock-out',
+                                ACCIDENT: 'Accident', TOW_NEEDED: 'Tow', OTHER: 'Other',
+                              } as Record<string,string>)[row.incidentType] ?? row.incidentType?.replace(/_/g, ' ')}
+                            </span>
+                            {/* Status badge — tap card to change via modal */}
+                            <span style={{
+                              flexShrink: 0, fontSize: '10px', fontWeight: 700,
+                              color: (driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).color,
+                              backgroundColor: (driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).bg,
+                              border: `1px solid ${(driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).color}`,
+                              borderRadius: '4px', padding: '2px 6px', whiteSpace: 'nowrap',
+                            }}>
+                              {row.incidentStatus}
+                            </span>
                           </div>
                           {/* Summary line */}
                           {row.llmChatSummary && row.llmChatSummary !== 'AI Agent triage in progress...' && (
