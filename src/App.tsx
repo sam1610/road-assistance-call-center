@@ -28,8 +28,7 @@ const RECORD_SELECTION_SET = [
   'agentCoreActorIdCustomer', 'agentCoreActorIdVehicle',
   'GSI3PK', 'GSI3SK', 'GSI1PK',
   'coveredByPolicy', 'dispatchFeeAmount', 'paymentStatus',
-  // Note: createdAt/updatedAt intentionally omitted — Amplify auto-managed fields
-  // are null on Lambda-written records and cause "Cannot return null AWSDateTime" errors
+  'updatedAt', 'createdAt',
 ] as const;
 
 type PersonaTab = 'CUSTOMER' | 'DRIVER' | 'ADMIN';
