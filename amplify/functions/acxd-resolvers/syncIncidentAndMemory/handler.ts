@@ -350,15 +350,20 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   let incidentId: string;
   const existingItem = activeIncQuery.Items?.[0];
 
-  // Reuse an open incident ONLY if it's for the same vehicle plate AND still in INTAKE status.
-  // A resolved/dispatched incident or a different car gets a fresh incident.
-  const existingPlate  = existingItem?.incidentPlate?.toString() || '';
-  const existingStatus = existingItem?.status?.toString() || '';
-  const plateMatches   = !existingPlate || existingPlate === safePlateNumber || safePlateNumber === 'UNKNOWN';
-  // Don't reuse incidents that have already been dispatched or resolved
-  const isStillOpen    = !existingStatus || existingStatus === 'INTAKE' || existingStatus === '';
+  // Reuse an existing incident if:
+  // 1. Same vehicle plate (or plate unknown), AND
+  // 2. Either still INTAKE, OR was created within the last 15 minutes (same call session)
+  //    — prevents duplicate incident creation when AI calls syncIncidentAndMemory mid-call
+  const existingPlate    = existingItem?.incidentPlate?.toString() || '';
+  const existingStatus   = existingItem?.status?.toString() || '';
+  const existingCreated  = existingItem?.createdAt?.toString() || existingItem?.recordCreatedAt?.toString() || '';
+  const plateMatches     = !existingPlate || existingPlate === safePlateNumber || safePlateNumber === 'UNKNOWN';
+  const isStillOpen      = !existingStatus || existingStatus === 'INTAKE' || existingStatus === '';
+  // Reuse even if dispatched/resolved if it was created within the last 15 minutes (same call)
+  const ageMs = existingCreated ? Date.now() - new Date(existingCreated).getTime() : Infinity;
+  const isSameCallSession = ageMs < 15 * 60 * 1000; // 15 minutes
 
-  if (existingItem && plateMatches && isStillOpen) {
+  if (existingItem && plateMatches && (isStillOpen || isSameCallSession)) {
     incidentId = (existingItem.PK as string).replace('INC#', '');
     console.log(`[syncIncidentAndMemory] Recovered existing incident ${incidentId} (plate match: ${safePlateNumber})`);
     // Update the existing incident with fresh data from this call (new location, type, description)
@@ -368,12 +373,13 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
       await ddb.send(new UC({
         TableName: TABLE_NAME,
         Key: { PK: `INC#${incidentId}`, SK: 'METADATA' },
-        UpdateExpression: 'SET locationGeohash = :gh, updatedAt = :ts, incidentType = if_not_exists(incidentType, :it), languagePreference = :lang',
+        UpdateExpression: `SET locationGeohash = :gh, updatedAt = :ts, languagePreference = :lang${safeIncidentType !== 'UNKNOWN' ? ', incidentType = :it' : ''}${channel ? ', channelType = :ch' : ''}`,
         ExpressionAttributeValues: {
           ':gh':   safeGeohash,
           ':ts':   nowIso,
-          ':it':   safeIncidentType,
           ':lang': safeLanguage,
+          ...(safeIncidentType !== 'UNKNOWN' ? { ':it': safeIncidentType } : {}),
+          ...(channel ? { ':ch': channel === 'VOICE' ? 'VOICE' : 'CHAT' } : {}),
         },
       }));
       console.log(`[syncIncidentAndMemory] Updated existing incident ${incidentId} with geohash ${safeGeohash}`);
