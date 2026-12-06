@@ -46,17 +46,27 @@ export const handler: AppSyncResolverHandler<
   }
   // --- END OF UNIVERSAL ADAPTER ---
 
-  const { incidentId, locationGeohash } = args;
+  const { incidentId } = args;
+  // If locationGeohash is missing or unresolved, fall back to Bahrain center.
+  // This allows dispatch even when the customer hasn't provided a precise location yet.
+  // The RouteMatrix will still pick the nearest truck from the fleet.
+  const BAHRAIN_CENTER = 'thev0z';
+  const locationGeohash: string = (args.locationGeohash && args.locationGeohash !== 'LOCATION_REQUIRED')
+    ? args.locationGeohash
+    : BAHRAIN_CENTER;
 
-  // Safety check: ensure required parameters exist before executing math
-  if (!incidentId || !locationGeohash || locationGeohash === 'LOCATION_REQUIRED') {
-    console.error('Missing required args. Received:', args);
-    return { 
-      truckId: null, 
-      estimatedArrivalMinutes: 0, 
-      truckType: null, 
-      driverPhone: null 
+  if (!incidentId) {
+    console.error('Missing incidentId. Received:', args);
+    return {
+      truckId: null,
+      estimatedArrivalMinutes: 0,
+      truckType: null,
+      driverName: null,
+      driverPhone: null,
     };
+  }
+  if (args.locationGeohash === 'LOCATION_REQUIRED' || !args.locationGeohash) {
+    console.warn('[locateAndFindNearestTruck] No customer location — using Bahrain center for proximity estimate.');
   }
 
   // 1. Decode coordinates
