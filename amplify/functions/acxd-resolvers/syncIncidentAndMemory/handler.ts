@@ -22,6 +22,7 @@ interface IncidentMemoryContext {
   incidentType: string;        
   incidentDescription: string; 
   locationGeohash: string;
+  languagePreference: string;
   agentCoreMemoryId: string;
   agentCoreActorIdCustomer: string;
   agentCoreActorIdVehicle: string;
@@ -147,6 +148,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
       incidentId: '', customerId: '', customerPhone: '',
       customerName: 'Guest', membershipTier: 'GUEST', defaultPlate: 'UNKNOWN',
       incidentType: 'UNKNOWN', incidentDescription: '', locationGeohash: '',
+      languagePreference: 'en',
       agentCoreMemoryId: AGENTCORE_MEMORY_ID,
       agentCoreActorIdCustomer: '', agentCoreActorIdVehicle: '', agentCoreSessionId: '',
     };
@@ -489,6 +491,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     incidentType:            safeIncidentType,
     incidentDescription:     safeDescription,
     locationGeohash:         safeGeohash,
+    languagePreference:      safeLanguage,
     agentCoreMemoryId:       AGENTCORE_MEMORY_ID,
     agentCoreActorIdCustomer: `CUST#${customerIdentifier}`,
     agentCoreActorIdVehicle:  `VEH#${safePlateNumber}`,
