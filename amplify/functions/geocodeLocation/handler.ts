@@ -30,6 +30,23 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     return DEFAULT_LOCATION;
   }
 
+  // ── Coordinate shortcut ───────────────────────────────────────────────────
+  // If the customer provides GPS coordinates (e.g. "26.2285, 50.5860" or
+  // "26.2285 50.5860" or "lat: 26.2285 long: 50.5860"), skip geocoding entirely
+  // and convert directly to a geohash. Handles all common GPS formats.
+  const coordMatch = address.match(
+    /(?:lat(?:itude)?\s*[:=]?\s*)?(-?\d{1,3}\.\d{3,})\s*[,\s]+(?:lon(?:g(?:itude)?)?\s*[:=]?\s*)?(-?\d{1,3}\.\d{3,})/i
+  );
+  if (coordMatch) {
+    const lat = parseFloat(coordMatch[1]);
+    const lng = parseFloat(coordMatch[2]);
+    if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
+      const geohash = Geohash.encode(lat, lng, 6);
+      console.log(`Direct coordinates detected: ${lat}, ${lng} -> ${geohash}`);
+      return { latitude: lat, longitude: lng, geohash, address: `${lat}, ${lng}`, confidence: 1.0 };
+    }
+  }
+
   // Build query strategy:
   // 1. Full sentence as-is (best for POI context like "Sanabis close to Starbucks")
   // 2. Extract the landmark/POI from "close to X" or "near X" patterns as a refinement query
