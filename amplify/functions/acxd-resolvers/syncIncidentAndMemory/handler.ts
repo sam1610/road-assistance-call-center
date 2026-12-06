@@ -135,7 +135,8 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
             customerName: name, membershipTier: tier,
             defaultPlate: cars[0] || 'UNKNOWN',
             incidentType: 'UNKNOWN', incidentDescription: '',
-            locationGeohash: '', agentCoreMemoryId: AGENTCORE_MEMORY_ID,
+            locationGeohash: '', languagePreference: 'en',
+            agentCoreMemoryId: AGENTCORE_MEMORY_ID,
             agentCoreActorIdCustomer: `CUST#${lookupPhone}`,
             agentCoreActorIdVehicle: '', agentCoreSessionId: '',
           };
