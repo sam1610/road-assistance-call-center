@@ -1147,7 +1147,7 @@
     {
       "Parameters": {
         "SkipWhenDTMFBufferEnabled": "false",
-        "Text": "Please hold — we are connecting you to a road assistance agent now."
+        "Text": "Please hold \u2014 we are connecting you to a road assistance agent now."
       },
       "Identifier": "cc11dd22-ee33-ff44-aa55-bb6677889901",
       "Type": "MessageParticipant",
@@ -1193,7 +1193,12 @@
         "Attributes": {
           "customerName": "$.External.customerName",
           "membershipTier": "$.External.membershipTier",
-          "defaultPlate": "$.External.defaultPlate"
+          "defaultPlate": "$.External.defaultPlate",
+          "incidentId": "$.External.incidentId",
+          "locationGeohash": "$.External.locationGeohash",
+          "languagePreference": "$.External.languagePreference",
+          "incidentType": "$.External.incidentType",
+          "incidentDescription": "$.External.incidentDescription"
         },
         "TargetContact": "Current"
       },
