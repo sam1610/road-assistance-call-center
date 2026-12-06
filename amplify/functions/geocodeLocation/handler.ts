@@ -30,11 +30,17 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     return DEFAULT_LOCATION;
   }
 
-  // Strip natural language prefixes BEFORE try block so catch can access queryAddress
+  // Build query strategy:
+  // 1. Full sentence as-is (best for POI context like "Sanabis close to Starbucks")
+  // 2. Extract the landmark/POI from "close to X" or "near X" patterns as a refinement query
+  // 3. Strip leading natural language prefixes for a plain address fallback
+  const nearMatch = address.match(/(?:close to|near|next to|opposite|by the|behind the|in front of)\s+(.+?)(?:\s*,|$)/i);
+  const nearbyLandmark = nearMatch ? nearMatch[1].trim() : null;
+
   const cleanAddress = address
     .replace(/^(i am at|i'm at|i am|i'm|we are at|we're at|my location is|located at|near|close to|around)\s+/i, '')
     .trim();
-  const queryAddress = cleanAddress || address;
+  const queryAddress = address.trim(); // always try the full sentence first
 
   try {
     
@@ -81,6 +87,32 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     const confidence = placeType === 'PointOfInterest' ? 0.9
                      : placeType === 'Address' ? 0.85
                      : 0.7;
+
+    // If result is a broad area/region AND we have a nearby landmark hint,
+    // retry with just the landmark for a more precise result.
+    const broadTypes = ['Region', 'SubRegion', 'Locality', 'District', 'PostalCode'];
+    const isBroad = broadTypes.some(t => placeType.includes(t));
+    if (isBroad && nearbyLandmark) {
+      console.log(`Broad result "${formattedAddress}" (${placeType}), retrying with landmark: "${nearbyLandmark}"`);
+      try {
+        const landmarkCmd = new SearchTextCommand({
+          QueryText: nearbyLandmark + ', Bahrain',
+          Language: languageCode || 'en',
+          MaxResults: 1,
+          BiasPosition: [longitude, latitude], // bias toward the broad area we found
+          Filter: { IncludeCountries: ['BHR'] },
+        });
+        const landmarkRes = await geoPlacesClient.send(landmarkCmd);
+        const lm = landmarkRes.ResultItems?.[0];
+        if (lm?.Position && lm.Position.length >= 2) {
+          const [lmLng, lmLat] = lm.Position;
+          const lmGeohash = Geohash.encode(lmLat, lmLng, 6);
+          const lmAddress = lm.Title || lm.Address?.Label || nearbyLandmark;
+          console.log(`Landmark refinement: ${lmAddress} -> ${lmGeohash}`);
+          return { latitude: lmLat, longitude: lmLng, geohash: lmGeohash, address: lmAddress, confidence: 0.88 };
+        }
+      } catch (e) { console.warn('Landmark refinement failed:', e); }
+    }
 
     // Generic result fallback to OSM
     const genericTerms = ['car park', 'parking', 'road', 'street', 'highway', 'area', 'zone'];
