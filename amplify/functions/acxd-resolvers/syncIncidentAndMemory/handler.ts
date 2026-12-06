@@ -348,14 +348,34 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   let incidentId: string;
   const existingItem = activeIncQuery.Items?.[0];
 
-  // Reuse an open incident ONLY if it's for the same vehicle plate.
-  // A customer calling about a different car on the same day gets a fresh incident.
-  const existingPlate = existingItem?.incidentPlate?.toString() || '';
-  const plateMatches  = !existingPlate || existingPlate === safePlateNumber || safePlateNumber === 'UNKNOWN';
+  // Reuse an open incident ONLY if it's for the same vehicle plate AND still in INTAKE status.
+  // A resolved/dispatched incident or a different car gets a fresh incident.
+  const existingPlate  = existingItem?.incidentPlate?.toString() || '';
+  const existingStatus = existingItem?.status?.toString() || '';
+  const plateMatches   = !existingPlate || existingPlate === safePlateNumber || safePlateNumber === 'UNKNOWN';
+  // Don't reuse incidents that have already been dispatched or resolved
+  const isStillOpen    = !existingStatus || existingStatus === 'INTAKE' || existingStatus === '';
 
-  if (existingItem && plateMatches) {
+  if (existingItem && plateMatches && isStillOpen) {
     incidentId = (existingItem.PK as string).replace('INC#', '');
     console.log(`[syncIncidentAndMemory] Recovered existing incident ${incidentId} (plate match: ${safePlateNumber})`);
+    // Update the existing incident with fresh data from this call (new location, type, description)
+    // This ensures locateAndFindNearestTruck gets the current locationGeohash, not a stale one.
+    if (safeGeohash && safeGeohash !== 'LOCATION_REQUIRED') {
+      const { UpdateCommand: UC } = await import('@aws-sdk/lib-dynamodb');
+      await ddb.send(new UC({
+        TableName: TABLE_NAME,
+        Key: { PK: `INC#${incidentId}`, SK: 'METADATA' },
+        UpdateExpression: 'SET locationGeohash = :gh, updatedAt = :ts, incidentType = if_not_exists(incidentType, :it), languagePreference = :lang',
+        ExpressionAttributeValues: {
+          ':gh':   safeGeohash,
+          ':ts':   nowIso,
+          ':it':   safeIncidentType,
+          ':lang': safeLanguage,
+        },
+      }));
+      console.log(`[syncIncidentAndMemory] Updated existing incident ${incidentId} with geohash ${safeGeohash}`);
+    }
   } else {
     if (existingItem && !plateMatches) {
       console.log(`[syncIncidentAndMemory] Different plate (${safePlateNumber} vs ${existingPlate}) — creating new incident`);
