@@ -34,7 +34,8 @@ interface TruckMapProps {
   className?: string;
   customerLat?: number;
   customerLng?: number;
-  customerLabel?: string; // shown in the customer pin popup
+  customerLabel?: string;    // shown above the customer car icon
+  customerIncidentId?: string; // used to detect mission switch even when coords are equal
   onLocate?: (lat: number, lng: number) => void;
   refreshKey?: number;
   disableGpsWatch?: boolean;
@@ -198,8 +199,27 @@ function ensureCustomerPinCSS() {
   document.head.appendChild(s);
 }
 
-// ── Component ──────────────────────────────────────────────────────────────────
-export default function TruckMap({ className, customerLat, customerLng, customerLabel, onLocate, refreshKey = 0, disableGpsWatch = false }: TruckMapProps) {
+// ── Customer car marker SVG ────────────────────────────────────────────────────
+function makeCustomerMarkerEl(label: string): HTMLDivElement {
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;';
+  wrapper.innerHTML = `
+    <div style="background:#f43f5e;color:#fff;font-size:9px;font-weight:700;padding:2px 5px;border-radius:4px;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px rgba(0,0,0,0.4)">${label}</div>
+    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="20" viewBox="0 0 32 20" style="display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.5))">
+      <rect x="4"  y="6"  width="24" height="11" rx="3" fill="#f43f5e"/>
+      <rect x="7"  y="3"  width="16" height="8"  rx="2" fill="#fb7185"/>
+      <rect x="8"  y="4"  width="6"  height="5"  rx="1" fill="#bfdbfe" opacity="0.9"/>
+      <rect x="17" y="4"  width="5"  height="5"  rx="1" fill="#bfdbfe" opacity="0.9"/>
+      <circle cx="9"  cy="17" r="3" fill="#1e293b"/>
+      <circle cx="9"  cy="17" r="1.5" fill="#64748b"/>
+      <circle cx="23" cy="17" r="3" fill="#1e293b"/>
+      <circle cx="23" cy="17" r="1.5" fill="#64748b"/>
+    </svg>
+    <div style="width:2px;height:6px;background:#f43f5e;border-radius:1px;"></div>`;
+  return wrapper;
+}
+
+export default function TruckMap({ className, customerLat, customerLng, customerLabel, customerIncidentId, onLocate, refreshKey = 0, disableGpsWatch = false }: TruckMapProps) {
   const containerRef      = useRef<HTMLDivElement>(null);
   const mapRef            = useRef<maplibregl.Map | null>(null);
   const markersRef        = useRef<Map<string, maplibregl.Marker>>(new Map());
@@ -277,41 +297,38 @@ export default function TruckMap({ className, customerLat, customerLng, customer
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrucks, refreshKey]);
 
-  const lastPlottedRef = useRef<{ lat: number; lng: number } | null>(null);
+  const lastPlottedRef = useRef<{ lat: number; lng: number; id: string } | null>(null);
 
-  // ── 2b. Fly to customer when prop changes (mission card selection) ─────────
+  // ── 2b. Plot customer car icon when mission card is selected ──────────────
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !customerLat || !customerLng) return;
 
-    // Only act when coordinates actually changed (avoids fighting user's manual zoom)
+    // Re-plot whenever incidentId OR coordinates change
+    const id = customerIncidentId ?? `${customerLat},${customerLng}`;
     const prev = lastPlottedRef.current;
-    if (prev && prev.lat === customerLat && prev.lng === customerLng) return;
-    lastPlottedRef.current = { lat: customerLat, lng: customerLng };
+    if (prev && prev.id === id && prev.lat === customerLat && prev.lng === customerLng) return;
+    lastPlottedRef.current = { lat: customerLat, lng: customerLng, id };
 
     const lngLat: [number, number] = [customerLng, customerLat];
-    const popupHtml = `<div style="font-family:system-ui;font-size:12px;font-weight:700;color:#0f172a;white-space:nowrap">📍 ${customerLabel || 'Customer Location'}</div>`;
+    const label = customerLabel || 'Customer';
+    const popupHtml = `<div style="font-family:system-ui;font-size:12px;font-weight:700;color:#0f172a;padding:2px 4px">${label}</div>`;
 
-    // Move or create the customer pin
-    ensureCustomerPinCSS();
+    // Remove old marker and replace with fresh car icon
     if (customerMarkerRef.current) {
-      customerMarkerRef.current.setLngLat(lngLat);
-      customerMarkerRef.current.getPopup()?.setHTML(popupHtml);
-    } else {
-      const el = document.createElement('div');
-      el.className = 'cust-pin';
-      customerMarkerRef.current = new maplibregl.Marker({ element: el, anchor: 'center' })
-        .setLngLat(lngLat)
-        .setPopup(
-          new maplibregl.Popup({ offset: 20, closeButton: false }).setHTML(popupHtml)
-        )
-        .addTo(map);
+      customerMarkerRef.current.remove();
+      customerMarkerRef.current = null;
     }
+    const el = makeCustomerMarkerEl(label);
+    customerMarkerRef.current = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+      .setLngLat(lngLat)
+      .setPopup(new maplibregl.Popup({ offset: 10, closeButton: false }).setHTML(popupHtml))
+      .addTo(map);
 
-    // Fly to the customer — preserve current zoom if already set, else zoom to 13
+    // Fly to the customer — preserve current zoom if already zoomed in
     const currentZoom = map.getZoom();
     map.flyTo({ center: lngLat, zoom: currentZoom < 11 ? 13 : currentZoom, duration: 800 });
-  }, [customerLat, customerLng, mapReady]);
+  }, [customerLat, customerLng, customerIncidentId, customerLabel, mapReady]);
 
   // ── 3. Truck markers ──────────────────────────────────────────────────────
   useEffect(() => {

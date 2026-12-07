@@ -1389,6 +1389,7 @@ export default function App() {
                   <TruckMap
                     customerLat={driverMissionLat}
                     customerLng={driverMissionLng}
+                    customerIncidentId={driverActiveMission?.incidentId}
                     customerLabel={driverActiveMission ? `${driverActiveMission.carPlate} · ${driverActiveMission.customerIdentifier}` : undefined}
                     onLocate={() => {}}
                     disableGpsWatch
