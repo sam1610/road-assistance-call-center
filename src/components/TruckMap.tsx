@@ -34,9 +34,10 @@ interface TruckMapProps {
   className?: string;
   customerLat?: number;
   customerLng?: number;
+  customerLabel?: string; // shown in the customer pin popup
   onLocate?: (lat: number, lng: number) => void;
-  refreshKey?: number; // increment to trigger an immediate truck data refresh
-  disableGpsWatch?: boolean; // true in driver view — customer pin is driven by props, not GPS
+  refreshKey?: number;
+  disableGpsWatch?: boolean;
 }
 
 // ── SigV4 ──────────────────────────────────────────────────────────────────────
@@ -198,7 +199,7 @@ function ensureCustomerPinCSS() {
 }
 
 // ── Component ──────────────────────────────────────────────────────────────────
-export default function TruckMap({ className, customerLat, customerLng, onLocate, refreshKey = 0, disableGpsWatch = false }: TruckMapProps) {
+export default function TruckMap({ className, customerLat, customerLng, customerLabel, onLocate, refreshKey = 0, disableGpsWatch = false }: TruckMapProps) {
   const containerRef      = useRef<HTMLDivElement>(null);
   const mapRef            = useRef<maplibregl.Map | null>(null);
   const markersRef        = useRef<Map<string, maplibregl.Marker>>(new Map());
@@ -276,30 +277,40 @@ export default function TruckMap({ className, customerLat, customerLng, onLocate
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrucks, refreshKey]);
 
+  const lastPlottedRef = useRef<{ lat: number; lng: number } | null>(null);
+
   // ── 2b. Fly to customer when prop changes (mission card selection) ─────────
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || !customerLat || !customerLng) return;
+
+    // Only act when coordinates actually changed (avoids fighting user's manual zoom)
+    const prev = lastPlottedRef.current;
+    if (prev && prev.lat === customerLat && prev.lng === customerLng) return;
+    lastPlottedRef.current = { lat: customerLat, lng: customerLng };
+
     const lngLat: [number, number] = [customerLng, customerLat];
+    const popupHtml = `<div style="font-family:system-ui;font-size:12px;font-weight:700;color:#0f172a;white-space:nowrap">📍 ${customerLabel || 'Customer Location'}</div>`;
 
     // Move or create the customer pin
     ensureCustomerPinCSS();
     if (customerMarkerRef.current) {
       customerMarkerRef.current.setLngLat(lngLat);
+      customerMarkerRef.current.getPopup()?.setHTML(popupHtml);
     } else {
       const el = document.createElement('div');
       el.className = 'cust-pin';
       customerMarkerRef.current = new maplibregl.Marker({ element: el, anchor: 'center' })
         .setLngLat(lngLat)
         .setPopup(
-          new maplibregl.Popup({ offset: 20, closeButton: false })
-            .setHTML('<div style="font-family:system-ui;font-size:12px;font-weight:700;color:#0f172a;white-space:nowrap">📍 Customer Location</div>')
+          new maplibregl.Popup({ offset: 20, closeButton: false }).setHTML(popupHtml)
         )
         .addTo(map);
     }
 
-    // Fly the map to the customer location
-    map.flyTo({ center: lngLat, zoom: 13, duration: 800 });
+    // Fly to the customer — preserve current zoom if already set, else zoom to 13
+    const currentZoom = map.getZoom();
+    map.flyTo({ center: lngLat, zoom: currentZoom < 11 ? 13 : currentZoom, duration: 800 });
   }, [customerLat, customerLng, mapReady]);
 
   // ── 3. Truck markers ──────────────────────────────────────────────────────
@@ -406,7 +417,7 @@ export default function TruckMap({ className, customerLat, customerLng, onLocate
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', gap: 8, position: 'relative' }}>
 
       {/* Map canvas */}
-      <div style={{ position: 'relative', flex: 1, minHeight: '280px', zIndex: 0, isolation: 'isolate' }}>
+      <div style={{ position: 'relative', flex: 1, minHeight: '280px', zIndex: 0 }}>
         <div ref={containerRef} className={className}
           style={{ width: '100%', height: '100%', borderRadius: '8px', overflow: 'hidden', pointerEvents: 'auto' }}
         />

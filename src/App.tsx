@@ -1403,7 +1403,13 @@ export default function App() {
                     }
                   </div>
                   <div style={{ width: '100%', height: '360px' }}>
-                    <TruckMap customerLat={driverMissionLat} customerLng={driverMissionLng} onLocate={() => {}} disableGpsWatch />
+                    <TruckMap
+                      customerLat={driverMissionLat}
+                      customerLng={driverMissionLng}
+                      customerLabel={driverActiveMission ? `${driverActiveMission.carPlate} · ${driverActiveMission.customerIdentifier}` : undefined}
+                      onLocate={() => {}}
+                      disableGpsWatch
+                    />
                   </div>
                 </div>
 
