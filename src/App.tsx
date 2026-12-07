@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Amplify } from 'aws-amplify';
 import { Authenticator } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
@@ -1347,7 +1348,7 @@ export default function App() {
                   {driverMyMissions.length === 0 && (
                     <p style={{ color: '#475569', fontSize: '13px' }}>No missions assigned to {selectedDriverTruck}.</p>
                   )}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '460px', overflowY: 'auto', paddingRight: '4px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '460px', overflowY: 'auto', paddingRight: '4px', position: 'relative', isolation: 'isolate' }}>
                     {driverMyMissions.map((row) => {
                       const isSelected = (selectedMissionId ?? driverMyMissions[0]?.incidentId) === row.incidentId;
                       // Map stored incidentStatus to the dropdown value
@@ -1408,7 +1409,7 @@ export default function App() {
               </div>
 
             {/* ── Mission Detail Modal ───────────────────────────────────────── */}
-            {missionModalRow && (
+            {missionModalRow && createPortal(
               <div
                 onClick={() => setMissionModalRow(null)}
                 style={{
@@ -1510,7 +1511,7 @@ export default function App() {
                   </button>
                 </div>
               </div>
-            )}
+            , document.body)}
             </div>
           )}
           {/* ═══════════════════════════════════════════════════════════════════
