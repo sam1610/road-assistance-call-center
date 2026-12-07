@@ -1324,23 +1324,10 @@ export default function App() {
                 </div>
               </div>
 
-              {/* Map + Mission list */}
+              {/* Mission list + Map */}
               <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
 
-                {/* Map */}
-                <div style={{ flex: '1 1 420px', backgroundColor: '#1e293b', borderRadius: '10px', border: '1px solid #334155', padding: '14px', minWidth: 0, position: 'relative', zIndex: 0, isolation: 'isolate' }}>
-                  <div style={{ fontSize: '13px', color: '#94a3b8', marginBottom: '8px' }}>
-                    {driverActiveMission
-                      ? <>📍 Customer: <strong style={{ color: '#f8fafc' }}>{driverActiveMission.customerIdentifier}</strong> &nbsp;|&nbsp; Plate: <strong style={{ color: '#38bdf8' }}>{driverActiveMission.carPlate}</strong> &nbsp;|&nbsp; ETA <strong style={{ color: '#fbbf24' }}>{driverActiveMission.estimatedArrivalMinutes} min</strong></>
-                      : <span style={{ color: '#475569' }}>Select a mission to see the customer location</span>
-                    }
-                  </div>
-                  <div style={{ width: '100%', height: '360px' }}>
-                    <TruckMap customerLat={driverMissionLat} customerLng={driverMissionLng} onLocate={() => {}} />
-                  </div>
-                </div>
-
-                {/* Mission list */}
+                {/* Mission list — LEFT, renders before map so it's always on top in stacking order */}
                 <div style={{ flex: '1 1 360px', backgroundColor: '#1e293b', borderRadius: '10px', border: '1px solid #334155', padding: '14px', minWidth: 0, maxHeight: '560px', display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1 }}>
                   <div style={{ fontSize: '14px', fontWeight: 700, color: '#4ade80', marginBottom: '10px' }}>
                     📋 Dispatched Missions <span style={{ color: '#64748b', fontWeight: 400, fontSize: '12px' }}>({driverMyMissions.length})</span>
@@ -1359,7 +1346,7 @@ export default function App() {
                         : (row.incidentStatus === 'COMPLETED' || row.incidentStatus === 'RESOLVED') ? 'COMPLETED'
                         : 'DISPATCHED';
                       return (
-                        // Outer wrapper: click opens the detail modal
+                        // Outer wrapper: click selects mission (updates map) + opens detail modal
                         <div
                           key={row.incidentId}
                           role="button"
@@ -1381,7 +1368,7 @@ export default function App() {
                                 ACCIDENT: 'Accident', TOW_NEEDED: 'Tow', OTHER: 'Other',
                               } as Record<string,string>)[row.incidentType] ?? row.incidentType?.replace(/_/g, ' ')}
                             </span>
-                            {/* Status badge — tap card to change via modal */}
+                            {/* Status badge */}
                             <span style={{
                               flexShrink: 0, fontSize: '10px', fontWeight: 700,
                               color: (driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).color,
@@ -1406,6 +1393,20 @@ export default function App() {
                     })}
                   </div>
                 </div>
+
+                {/* Map — RIGHT, isolated stacking context so canvas cannot bleed over mission list */}
+                <div style={{ flex: '1 1 420px', backgroundColor: '#1e293b', borderRadius: '10px', border: '1px solid #334155', padding: '14px', minWidth: 0, position: 'relative', zIndex: 0, isolation: 'isolate' }}>
+                  <div style={{ fontSize: '13px', color: '#94a3b8', marginBottom: '8px' }}>
+                    {driverActiveMission
+                      ? <>📍 Customer: <strong style={{ color: '#f8fafc' }}>{driverActiveMission.customerIdentifier}</strong> &nbsp;|&nbsp; Plate: <strong style={{ color: '#38bdf8' }}>{driverActiveMission.carPlate}</strong> &nbsp;|&nbsp; ETA <strong style={{ color: '#fbbf24' }}>{driverActiveMission.estimatedArrivalMinutes} min</strong></>
+                      : <span style={{ color: '#475569' }}>Select a mission to see the customer location</span>
+                    }
+                  </div>
+                  <div style={{ width: '100%', height: '360px' }}>
+                    <TruckMap customerLat={driverMissionLat} customerLng={driverMissionLng} onLocate={() => {}} disableGpsWatch />
+                  </div>
+                </div>
+
               </div>
 
             {/* ── Mission Detail Modal ───────────────────────────────────────── */}

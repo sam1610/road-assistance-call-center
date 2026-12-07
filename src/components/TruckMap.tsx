@@ -36,6 +36,7 @@ interface TruckMapProps {
   customerLng?: number;
   onLocate?: (lat: number, lng: number) => void;
   refreshKey?: number; // increment to trigger an immediate truck data refresh
+  disableGpsWatch?: boolean; // true in driver view — customer pin is driven by props, not GPS
 }
 
 // ── SigV4 ──────────────────────────────────────────────────────────────────────
@@ -197,7 +198,7 @@ function ensureCustomerPinCSS() {
 }
 
 // ── Component ──────────────────────────────────────────────────────────────────
-export default function TruckMap({ className, customerLat, customerLng, onLocate, refreshKey = 0 }: TruckMapProps) {
+export default function TruckMap({ className, customerLat, customerLng, onLocate, refreshKey = 0, disableGpsWatch = false }: TruckMapProps) {
   const containerRef      = useRef<HTMLDivElement>(null);
   const mapRef            = useRef<maplibregl.Map | null>(null);
   const markersRef        = useRef<Map<string, maplibregl.Marker>>(new Map());
@@ -275,6 +276,32 @@ export default function TruckMap({ className, customerLat, customerLng, onLocate
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrucks, refreshKey]);
 
+  // ── 2b. Fly to customer when prop changes (mission card selection) ─────────
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !customerLat || !customerLng) return;
+    const lngLat: [number, number] = [customerLng, customerLat];
+
+    // Move or create the customer pin
+    ensureCustomerPinCSS();
+    if (customerMarkerRef.current) {
+      customerMarkerRef.current.setLngLat(lngLat);
+    } else {
+      const el = document.createElement('div');
+      el.className = 'cust-pin';
+      customerMarkerRef.current = new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat(lngLat)
+        .setPopup(
+          new maplibregl.Popup({ offset: 20, closeButton: false })
+            .setHTML('<div style="font-family:system-ui;font-size:12px;font-weight:700;color:#0f172a;white-space:nowrap">📍 Customer Location</div>')
+        )
+        .addTo(map);
+    }
+
+    // Fly the map to the customer location
+    map.flyTo({ center: lngLat, zoom: 13, duration: 800 });
+  }, [customerLat, customerLng, mapReady]);
+
   // ── 3. Truck markers ──────────────────────────────────────────────────────
   useEffect(() => {
     const map = mapRef.current;
@@ -322,8 +349,10 @@ export default function TruckMap({ className, customerLat, customerLng, onLocate
   // ── 4. Auto GPS watch — starts as soon as the map is ready ─────────────────
   // watchPosition triggers immediately on permission grant and on every move.
   // No button needed — the marker appears automatically.
+  // Disabled in driver view (disableGpsWatch=true) where the pin is driven by props.
   useEffect(() => {
     if (!mapReady) return;
+    if (disableGpsWatch) return;
     if (!navigator.geolocation) return;
 
     const onPosition = (pos: GeolocationPosition) => {
