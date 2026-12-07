@@ -960,10 +960,21 @@ export default function App() {
   let driverMissionLat = 26.2285, driverMissionLng = 50.5860;
   if (driverActiveMission?.locationGeohash) {
     try {
-      const _dec = ngeohash.decode(driverActiveMission.locationGeohash.slice(0, 6));
-      driverMissionLat = _dec.latitude;
-      driverMissionLng = _dec.longitude;
-    } catch {}
+      const gh = driverActiveMission.locationGeohash.trim();
+      // Use full geohash — truncating to 6 loses precision; ngeohash handles any length 1-9
+      const _dec = ngeohash.decode(gh);
+      // Sanity-check: decoded point must be within Bahrain bounding box
+      // (lat 25.5–26.8, lng 50.2–50.8). If outside, keep default center.
+      if (_dec.latitude >= 25.5 && _dec.latitude <= 26.8 &&
+          _dec.longitude >= 50.2 && _dec.longitude <= 50.8) {
+        driverMissionLat = _dec.latitude;
+        driverMissionLng = _dec.longitude;
+      } else {
+        console.warn('[Driver] Geohash out of Bahrain bounds:', gh, _dec);
+      }
+    } catch (e) {
+      console.warn('[Driver] Bad geohash:', driverActiveMission.locationGeohash, e);
+    }
   }
   const driverStatusMeta: Record<string, { color: string; bg: string }> = {
     DISPATCHED:         { color: '#fbbf24', bg: '#451a03' },

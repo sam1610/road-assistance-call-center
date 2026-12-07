@@ -202,10 +202,10 @@ function ensureCustomerPinCSS() {
 // ── Customer car marker SVG ────────────────────────────────────────────────────
 function makeCustomerMarkerEl(label: string): HTMLDivElement {
   const wrapper = document.createElement('div');
-  wrapper.style.cssText = 'pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;';
+  wrapper.style.cssText = 'pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;';
   wrapper.innerHTML = `
-    <div style="background:#f43f5e;color:#fff;font-size:9px;font-weight:700;padding:2px 5px;border-radius:4px;white-space:nowrap;max-width:120px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px rgba(0,0,0,0.4)">${label}</div>
-    <svg xmlns="http://www.w3.org/2000/svg" width="32" height="20" viewBox="0 0 32 20" style="display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.5))">
+    <div style="background:#f43f5e;color:#fff;font-size:8px;font-weight:700;padding:1px 4px;border-radius:3px;white-space:nowrap;max-width:100px;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 3px rgba(0,0,0,0.4);line-height:1.4">${label}</div>
+    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="13" viewBox="0 0 32 20" style="display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,0.5))">
       <rect x="4"  y="6"  width="24" height="11" rx="3" fill="#f43f5e"/>
       <rect x="7"  y="3"  width="16" height="8"  rx="2" fill="#fb7185"/>
       <rect x="8"  y="4"  width="6"  height="5"  rx="1" fill="#bfdbfe" opacity="0.9"/>
@@ -215,7 +215,7 @@ function makeCustomerMarkerEl(label: string): HTMLDivElement {
       <circle cx="23" cy="17" r="3" fill="#1e293b"/>
       <circle cx="23" cy="17" r="1.5" fill="#64748b"/>
     </svg>
-    <div style="width:2px;height:6px;background:#f43f5e;border-radius:1px;"></div>`;
+    <div style="width:1px;height:4px;background:#f43f5e;border-radius:1px;"></div>`;
   return wrapper;
 }
 
