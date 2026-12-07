@@ -1328,7 +1328,7 @@ export default function App() {
               <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start', flexWrap: 'wrap' }}>
 
                 {/* Map */}
-                <div style={{ flex: '1 1 420px', backgroundColor: '#1e293b', borderRadius: '10px', border: '1px solid #334155', padding: '14px', minWidth: 0 }}>
+                <div style={{ flex: '1 1 420px', backgroundColor: '#1e293b', borderRadius: '10px', border: '1px solid #334155', padding: '14px', minWidth: 0, position: 'relative', zIndex: 0, isolation: 'isolate' }}>
                   <div style={{ fontSize: '13px', color: '#94a3b8', marginBottom: '8px' }}>
                     {driverActiveMission
                       ? <>📍 Customer: <strong style={{ color: '#f8fafc' }}>{driverActiveMission.customerIdentifier}</strong> &nbsp;|&nbsp; Plate: <strong style={{ color: '#38bdf8' }}>{driverActiveMission.carPlate}</strong> &nbsp;|&nbsp; ETA <strong style={{ color: '#fbbf24' }}>{driverActiveMission.estimatedArrivalMinutes} min</strong></>
@@ -1341,7 +1341,7 @@ export default function App() {
                 </div>
 
                 {/* Mission list */}
-                <div style={{ flex: '1 1 360px', backgroundColor: '#1e293b', borderRadius: '10px', border: '1px solid #334155', padding: '14px', minWidth: 0, maxHeight: '560px', display: 'flex', flexDirection: 'column' }}>
+                <div style={{ flex: '1 1 360px', backgroundColor: '#1e293b', borderRadius: '10px', border: '1px solid #334155', padding: '14px', minWidth: 0, maxHeight: '560px', display: 'flex', flexDirection: 'column', position: 'relative', zIndex: 1 }}>
                   <div style={{ fontSize: '14px', fontWeight: 700, color: '#4ade80', marginBottom: '10px' }}>
                     📋 Dispatched Missions <span style={{ color: '#64748b', fontWeight: 400, fontSize: '12px' }}>({driverMyMissions.length})</span>
                   </div>

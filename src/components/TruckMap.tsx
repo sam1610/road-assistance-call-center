@@ -377,7 +377,7 @@ export default function TruckMap({ className, customerLat, customerLng, onLocate
     <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', gap: 8, position: 'relative' }}>
 
       {/* Map canvas */}
-      <div style={{ position: 'relative', flex: 1, minHeight: '280px' }}>
+      <div style={{ position: 'relative', flex: 1, minHeight: '280px', zIndex: 0, isolation: 'isolate' }}>
         <div ref={containerRef} className={className}
           style={{ width: '100%', height: '100%', borderRadius: '8px', overflow: 'hidden', pointerEvents: 'auto' }}
         />
