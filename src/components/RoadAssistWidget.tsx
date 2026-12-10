@@ -40,37 +40,19 @@ const WIDGET_CSS = `
   to   { opacity:1; transform:translateY(0);   }
 }
 
-/* ── Hide the native Connect widget launcher FAB ──────────────────────────
-   The official way is customLaunchBehavior.skipIconButtonAndAutoOpen in
-   index.html. This CSS is a belt-and-suspenders backup targeting the
-   launcher iframe by its known fixed dimensions (≤ 100px). ────────────── */
+/* ── Hide the native Connect widget launcher FAB and call screen ──────────
+   alwaysHideWidgetButton:true in index.html is the primary control.
+   This CSS is a belt-and-suspenders backup. ──────────────────────────── */
 iframe[src*="connectwidget"][src*="launcher"],
 iframe[title*="launcher" i],
 iframe[title*="widget-launcher" i] {
   display: none !important;
 }
 
-/* ── WebRTC call screen: constrain the widget to show only the end-call button ──
-   The Connect widget renders its call UI (Mute/Keypad/Preferences/End call)
-   inside an iframe we cannot restyle. We constrain the outer wrapper height
-   so only the bottom End call button is visible, hiding the top icon grid. */
-div[id*="amazon-connect-chat-widget"] iframe,
-div[id*="amazon-connect"] iframe:not([title*="launcher" i]) {
-  height: 120px !important;
-  min-height: 120px !important;
-  max-height: 120px !important;
-  margin-top: auto !important;
-}
+/* Hide the entire native widget overlay — our React panel is the UI */
 div[id*="amazon-connect-chat-widget"],
 div[id*="amazon-connect"]:not([id*="launcher"]) {
-  height: 120px !important;
-  min-height: unset !important;
-  max-height: 120px !important;
-  display: flex !important;
-  align-items: flex-end !important;
-  overflow: hidden !important;
-  border-radius: 16px !important;
-  background: #000 !important;
+  display: none !important;
 }
 `;
 
@@ -100,6 +82,8 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
   const [open, setOpen]             = useState(false);
   const [view, setView]             = useState<PanelView>('welcome');
   const [widgetReady, setWidgetReady] = useState(false);
+  const [callSeconds, setCallSeconds] = useState(0);
+  const callTimerRef                = useRef<ReturnType<typeof setInterval> | null>(null);
   const panelRef                    = useRef<HTMLDivElement>(null);
   const pollRef                     = useRef<ReturnType<typeof setInterval>>(undefined);
 
@@ -121,7 +105,10 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
         clearInterval(pollRef.current);
       }
     }, 300);
-    return () => clearInterval(pollRef.current);
+    return () => {
+      clearInterval(pollRef.current);
+      if (callTimerRef.current) clearInterval(callTimerRef.current);
+    };
   }, [widgetReady]);
 
   // ── Close on outside click ────────────────────────────────────────────────
@@ -236,18 +223,27 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
   }, [customerPhone, customerPlate, locationGeohash, onStartChat]);
 
   const handleStartCall = useCallback(() => {
-    // Inject attributes then open the native widget — the widget's voice panel
-    // (logo + timer + Speaking) handles the WebRTC call UI natively
     ac('contactAttributes', {
       customerIdentifier: customerPhone,
       plateNumber:        customerPlate,
       locationGeohash:    locationGeohash,
       channelType:        'VOICE',
     });
-    setOpen(false);
     ac('open');
-    onStartCall();  // runs ACXD pipeline for admin dashboard
+    setView('call');
+    setOpen(true);
+    setCallSeconds(0);
+    callTimerRef.current = setInterval(() => setCallSeconds(s => s + 1), 1000);
+    onStartCall();
   }, [customerPhone, customerPlate, locationGeohash, onStartCall]);
+
+  const handleHangUp = useCallback(() => {
+    ac('close');
+    if (callTimerRef.current) { clearInterval(callTimerRef.current); callTimerRef.current = null; }
+    setCallSeconds(0);
+    setView('welcome');
+    setOpen(false);
+  }, []);
 
   const handleClose = useCallback(() => {
     setOpen(false);
@@ -424,39 +420,42 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
                 </span>
               </div>
               <div style={{ display:'flex', gap:6 }}>
-                {/* Compact Chat + Call buttons */}
-                <button
-                  onClick={handleStartChat}
-                  title="Chat"
-                  style={{
-                    background: view==='chat' ? '#16a34a' : 'rgba(255,255,255,0.1)',
-                    border: view==='chat' ? 'none' : '1px solid rgba(255,255,255,0.2)',
-                    color:'#fff', borderRadius:8, padding:'4px 10px',
-                    cursor:'pointer', fontSize:'12px', fontWeight:600,
-                    display:'flex', alignItems:'center', gap:4,
-                  }}
-                >💬 Chat</button>
-                <button
-                  onClick={handleStartCall}
-                  title="Call"
-                  style={{
-                    background: view==='call' ? '#16a34a' : 'rgba(255,255,255,0.1)',
-                    border: view==='call' ? 'none' : '1px solid rgba(255,255,255,0.2)',
-                    color:'#fff', borderRadius:8, padding:'4px 10px',
-                    cursor:'pointer', fontSize:'12px', fontWeight:600,
-                    display:'flex', alignItems:'center', gap:4,
-                  }}
-                >📞 Call</button>
-                {/* Back / close */}
-                <button
-                  onClick={handleReset}
-                  title="Back"
-                  style={{
-                    background:'rgba(255,255,255,0.08)', border:'none',
-                    color:'#94a3b8', borderRadius:8, padding:'4px 8px',
-                    cursor:'pointer', fontSize:'12px',
-                  }}
-                >← Back</button>
+                {view === 'call' ? (
+                  /* Call active — show only hang-up in header */
+                  <button
+                    onClick={handleHangUp}
+                    style={{
+                      background:'#dc2626', border:'none',
+                      color:'#fff', borderRadius:8, padding:'4px 12px',
+                      cursor:'pointer', fontSize:'12px', fontWeight:700,
+                      display:'flex', alignItems:'center', gap:4,
+                    }}
+                  >📵 End Call</button>
+                ) : (
+                  <>
+                    {/* Compact Chat + Call buttons — only shown in chat view */}
+                    <button
+                      onClick={handleStartChat}
+                      title="Chat"
+                      style={{
+                        background: view==='chat' ? '#16a34a' : 'rgba(255,255,255,0.1)',
+                        border: view==='chat' ? 'none' : '1px solid rgba(255,255,255,0.2)',
+                        color:'#fff', borderRadius:8, padding:'4px 10px',
+                        cursor:'pointer', fontSize:'12px', fontWeight:600,
+                        display:'flex', alignItems:'center', gap:4,
+                      }}
+                    >💬 Chat</button>
+                    <button
+                      onClick={handleReset}
+                      title="Back"
+                      style={{
+                        background:'rgba(255,255,255,0.08)', border:'none',
+                        color:'#94a3b8', borderRadius:8, padding:'4px 8px',
+                        cursor:'pointer', fontSize:'12px',
+                      }}
+                    >← Back</button>
+                  </>
+                )}
                 <button
                   onClick={handleClose}
                   style={{
@@ -589,23 +588,73 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
               </div>
             )}
 
-            {/* CHAT / CALL view: the Connect widget renders inside this div */}
-            {(view === 'chat' || view === 'call') && (
+            {/* CHAT view: the Connect widget renders inside this div */}
+            {view === 'chat' && (
               <div style={{ flex:1, position:'relative', background:'#fff' }}>
-                {/* The Connect widget iframe injects itself here via customContainerId */}
                 <div
                   id="ra-connect-widget-container"
                   style={{ width:'100%', height:'100%', minHeight:'400px' }}
                 />
-                {view === 'call' && (
-                  <div style={{
-                    position:'absolute', bottom:8, left:0, right:0,
-                    textAlign:'center', fontSize:'11px', color:'#94a3b8',
-                    pointerEvents:'none',
-                  }}>
-                    📞 Voice call active — speak into your microphone
+              </div>
+            )}
+
+            {/* CALL view: single hang-up button — no native widget UI shown */}
+            {view === 'call' && (
+              <div style={{
+                flex:1, display:'flex', flexDirection:'column',
+                alignItems:'center', justifyContent:'center',
+                background:'#0a0a0a', gap:24, padding:'32px 20px',
+              }}>
+                {/* Avatar pulse */}
+                <div style={{
+                  width:80, height:80, borderRadius:'50%',
+                  background:'#0f4c35', border:'3px solid #16a34a',
+                  display:'flex', alignItems:'center', justifyContent:'center',
+                  animation:'raWidgetPulse 2s infinite',
+                }}>
+                  <svg viewBox="0 0 60 60" width="60" height="60" xmlns="http://www.w3.org/2000/svg">
+                    <circle cx="30" cy="30" r="30" fill="#0f4c35"/>
+                    <circle cx="30" cy="22" r="10" fill="#fde68a"/>
+                    <path d="M20 22 Q20 11 30 11 Q40 11 40 22" stroke="#1e293b" strokeWidth="2.5" fill="none" strokeLinecap="round"/>
+                    <path d="M14 54 Q14 42 30 42 Q46 42 46 54" fill="#062214"/>
+                  </svg>
+                </div>
+
+                {/* Status + timer */}
+                <div style={{ textAlign:'center' }}>
+                  <div style={{ color:'#4ade80', fontWeight:700, fontSize:'15px', marginBottom:4 }}>
+                    SAM1610 — Road Assistance AI
                   </div>
-                )}
+                  <div style={{ color:'#64748b', fontSize:'12px' }}>
+                    {String(Math.floor(callSeconds / 60)).padStart(2,'0')}:{String(callSeconds % 60).padStart(2,'0')}
+                  </div>
+                  <div style={{ color:'#475569', fontSize:'11px', marginTop:4 }}>
+                    🎙 Speak now — listening…
+                  </div>
+                </div>
+
+                {/* Single hang-up button */}
+                <button
+                  onClick={handleHangUp}
+                  style={{
+                    width:72, height:72, borderRadius:'50%',
+                    background:'#dc2626', border:'none',
+                    display:'flex', alignItems:'center', justifyContent:'center',
+                    cursor:'pointer', boxShadow:'0 4px 20px rgba(220,38,38,0.5)',
+                    transition:'transform 0.1s',
+                  }}
+                  onMouseDown={e => (e.currentTarget.style.transform = 'scale(0.93)')}
+                  onMouseUp={e   => (e.currentTarget.style.transform = 'scale(1)')}
+                  title="End call"
+                >
+                  <svg viewBox="0 0 24 24" width="32" height="32" fill="white" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C9.6 21 3 14.4 3 6c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1L6.6 10.8z"/>
+                  </svg>
+                </button>
+
+                <div style={{ color:'#1e3a28', fontSize:'10px' }}>
+                  Powered by Amazon Connect
+                </div>
               </div>
             )}
           </div>

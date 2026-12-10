@@ -38,8 +38,13 @@
         'application/vnd.amazonaws.connect.message.interactive.response'
       ]);
 
-      // NOTE: alwaysHideWidgetButton is NOT set here.
-      // The native Connect widget launcher button is visible.
+      // ── Hide native widget launcher FAB and call screen entirely ──────────
+      // We drive all UI from our own React panel. The widget runs silently
+      // in the background handling WebRTC audio and chat.
+      amazon_connect('customLaunchBehavior', {
+        skipIconButtonAndAutoOpen: false,
+        alwaysHideWidgetButton: true,
+      });
 
       // ── Geolocation injection for the native FAB button ─────────────────
       // window.__connectGeohash is a live slot kept in sync by two writers:

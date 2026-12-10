@@ -294,9 +294,9 @@ export default function App() {
           sentimentScore: item.sentimentScore ?? parsedData.sentimentScore ?? 0.78,
           channelType: (() => {
             const ch = parsedData.channelType || parsedData.channel || 'CHAT';
-            // Legacy records stored 'WEBRTC' for all sessions; normalise to CHAT
-            // when there's no voice indicator (voicePhoneNumber empty means chat)
-            if (ch === 'WEBRTC' && !parsedData.voicePhoneNumber) return 'CHAT';
+            // Normalise legacy WEBRTC value: if voicePhoneNumber is present it's
+            // a real voice call → show VOICE. If not, it may be a web call → WEBRTC.
+            if (ch === 'WEBRTC') return parsedData.voicePhoneNumber ? 'VOICE' : 'WEBRTC';
             return ch;
           })(),
           driverName:  parsedData.driverName  ?? null,
@@ -1506,7 +1506,9 @@ export default function App() {
                     <div style={{ background: '#0f172a', padding: '12px', borderRadius: '8px' }}>
                       <div style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: '6px', fontWeight: 700 }}>Customer</div>
                       <div style={{ color: '#f8fafc', fontWeight: 700, fontSize: '14px' }}>{activeIncident.customerIdentifier}</div>
-                      <div style={{ color: '#94a3b8', fontSize: '12px', marginTop: '3px' }}>Channel: {activeIncident.channelType}</div>
+                      <div style={{ color: '#94a3b8', fontSize: '12px', marginTop: '3px' }}>
+                        Channel: {activeIncident.channelType === 'VOICE' ? '📞 VOICE' : activeIncident.channelType === 'WEBRTC' ? '🌐 WEBRTC' : '💬 CHAT'}
+                      </div>
                     </div>
                     <div style={{ background: '#0f172a', padding: '12px', borderRadius: '8px' }}>
                       <div style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: '6px', fontWeight: 700 }}>Vehicle</div>
@@ -1598,7 +1600,7 @@ export default function App() {
                             <div style={{ fontWeight: 700, color: row.incidentStatus === 'ESCALATED_TO_HUMAN' ? '#f87171' : '#38bdf8', fontSize: '12px' }}>
                               {row.incidentStatus}
                             </div>
-                            <div style={{ fontSize: '10px', color: '#475569' }}>{row.channelType} | {row.incidentId.slice(0,8)}…</div>
+                            <div style={{ fontSize: '10px', color: '#475569' }}>{row.channelType === 'VOICE' ? '📞 VOICE' : row.channelType === 'WEBRTC' ? '🌐 WEBRTC' : '💬 CHAT'} | {row.incidentId.slice(0,8)}…</div>
                           </td>
                           <td style={{ padding: '10px 12px' }}>
                             <div style={{ fontWeight: 600 }}>{row.customerIdentifier}</div>
