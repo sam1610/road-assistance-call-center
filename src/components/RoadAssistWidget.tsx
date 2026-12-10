@@ -40,18 +40,12 @@ const WIDGET_CSS = `
   to   { opacity:1; transform:translateY(0);   }
 }
 
-/* ── Hide the native Connect widget launcher FAB and call screen ──────────
+/* ── Hide the native Connect widget launcher FAB ──────────────────────────
    alwaysHideWidgetButton:true in index.html is the primary control.
    This CSS is a belt-and-suspenders backup. ──────────────────────────── */
 iframe[src*="connectwidget"][src*="launcher"],
 iframe[title*="launcher" i],
 iframe[title*="widget-launcher" i] {
-  display: none !important;
-}
-
-/* Hide the entire native widget overlay — our React panel is the UI */
-div[id*="amazon-connect-chat-widget"],
-div[id*="amazon-connect"]:not([id*="launcher"]) {
   display: none !important;
 }
 `;
