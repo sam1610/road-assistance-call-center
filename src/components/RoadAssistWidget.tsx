@@ -49,6 +49,29 @@ iframe[title*="launcher" i],
 iframe[title*="widget-launcher" i] {
   display: none !important;
 }
+
+/* ── WebRTC call screen: constrain the widget to show only the end-call button ──
+   The Connect widget renders its call UI (Mute/Keypad/Preferences/End call)
+   inside an iframe we cannot restyle. We constrain the outer wrapper height
+   so only the bottom End call button is visible, hiding the top icon grid. */
+div[id*="amazon-connect-chat-widget"] iframe,
+div[id*="amazon-connect"] iframe:not([title*="launcher" i]) {
+  height: 120px !important;
+  min-height: 120px !important;
+  max-height: 120px !important;
+  margin-top: auto !important;
+}
+div[id*="amazon-connect-chat-widget"],
+div[id*="amazon-connect"]:not([id*="launcher"]) {
+  height: 120px !important;
+  min-height: unset !important;
+  max-height: 120px !important;
+  display: flex !important;
+  align-items: flex-end !important;
+  overflow: hidden !important;
+  border-radius: 16px !important;
+  background: #000 !important;
+}
 `;
 
 const ac = (cmd: string, arg?: unknown) => {

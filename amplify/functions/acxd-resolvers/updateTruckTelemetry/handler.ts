@@ -68,12 +68,12 @@ export const handler: AppSyncResolverHandler<
   // When DISPATCHED, GSI3 is set by confirmDispatchAndGeofence — not here.
   const updateExpression = isAvailable
     ? `SET #status = :status, GSI2PK = :gsi2pk, GSI2SK = :gsi2sk,
-        #data = :data, recordCreatedAt = :ts,
+        #data = :data, recordCreatedAt = :ts, entityType = :entityType,
         createdAt = if_not_exists(createdAt, :ts),
         updatedAt = :ts
        REMOVE GSI3PK, GSI3SK`
     : `SET #status = :status, GSI2PK = :gsi2pk, GSI2SK = :gsi2sk,
-        #data = :data, recordCreatedAt = :ts,
+        #data = :data, recordCreatedAt = :ts, entityType = :entityType,
         createdAt = if_not_exists(createdAt, :ts),
         updatedAt = :ts`;
 
@@ -84,11 +84,12 @@ export const handler: AppSyncResolverHandler<
       UpdateExpression: updateExpression,
       ExpressionAttributeNames: { '#status': 'status', '#data': 'data' },
       ExpressionAttributeValues: {
-        ':status':  operationalStatus,
-        ':gsi2pk':  `FLEET#${operationalStatus}#${regionZone}`,
-        ':gsi2sk':  `TYPE#FLATBED#${truckId}`,
-        ':data':    JSON.stringify(updatedData),
-        ':ts':      nowIso,
+        ':status':      operationalStatus,
+        ':gsi2pk':      `FLEET#${operationalStatus}#${regionZone}`,
+        ':gsi2sk':      `TYPE#FLATBED#${truckId}`,
+        ':data':        JSON.stringify(updatedData),
+        ':ts':          nowIso,
+        ':entityType':  'TOW_TRUCK_STATUS',
       },
     })
   );
