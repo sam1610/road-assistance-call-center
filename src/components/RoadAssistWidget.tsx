@@ -219,7 +219,7 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
       customerIdentifier: customerPhone,
       plateNumber:        customerPlate,
       locationGeohash:    locationGeohash,
-      channelType:        'WEBRTC',
+      channelType:        'VOICE',
     });
     setOpen(false);
     ac('open');

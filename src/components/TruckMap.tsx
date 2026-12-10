@@ -376,12 +376,17 @@ export default function TruckMap({ className, customerLat, customerLng, customer
 
   // ── 4. Auto GPS watch — starts as soon as the map is ready ─────────────────
   // watchPosition triggers immediately on permission grant and on every move.
-  // No button needed — the marker appears automatically.
   // Disabled in driver view (disableGpsWatch=true) where the pin is driven by props.
+  // flyTo runs ONCE on the first GPS fix after mount — never on subsequent position
+  // updates, so the user can zoom freely after the initial center.
+  const hasFlewRef = useRef(false);
   useEffect(() => {
     if (!mapReady) return;
     if (disableGpsWatch) return;
     if (!navigator.geolocation) return;
+
+    // Reset so a fresh mount (tab re-activation) flies once to current position
+    hasFlewRef.current = false;
 
     const onPosition = (pos: GeolocationPosition) => {
       const lat = pos.coords.latitude;
@@ -392,6 +397,7 @@ export default function TruckMap({ className, customerLat, customerLng, customer
       ensureCustomerPinCSS();
       const lngLat: [number, number] = [lng, lat];
 
+      // Move existing pin or create it — never triggers a flyTo
       if (customerMarkerRef.current) {
         customerMarkerRef.current.setLngLat(lngLat);
       } else {
@@ -404,8 +410,12 @@ export default function TruckMap({ className, customerLat, customerLng, customer
               .setHTML('<div style="font-family:system-ui;font-size:12px;font-weight:700;color:#0f172a;white-space:nowrap">📍 Your Location</div>')
           )
           .addTo(map);
-        // Fly to the customer on first fix only
-        map.flyTo({ center: lngLat, zoom: Math.min(Math.max(map.getZoom(), 11), 11), duration: 900 });
+      }
+
+      // Fly to position exactly once per mount — never again after that
+      if (!hasFlewRef.current) {
+        hasFlewRef.current = true;
+        map.flyTo({ center: lngLat, zoom: 13, duration: 900 });
       }
 
       onLocate?.(lat, lng);

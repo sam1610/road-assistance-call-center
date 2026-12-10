@@ -74,6 +74,10 @@
           get: function() { return window.__connectCustomerId  || 'guest'; },
           enumerable: true,
         });
+        Object.defineProperty(attrs, 'customerIdentifier', {
+          get: function() { return window.__connectCustomerId  || 'guest'; },
+          enumerable: true,
+        });
         Object.defineProperty(attrs, 'plateNumber', {
           get: function() { return window.__connectPlateNumber || 'UNKNOWN'; },
           enumerable: true,

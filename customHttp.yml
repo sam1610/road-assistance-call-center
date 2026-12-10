@@ -1,0 +1,7 @@
+customHeaders:
+  - pattern: '**/*'
+    headers:
+      - key: Permissions-Policy
+        value: 'microphone=(self "https://agentaicallcenter-bh.my.connect.aws")'
+      - key: Cross-Origin-Opener-Policy
+        value: same-origin-allow-popups

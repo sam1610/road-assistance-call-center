@@ -483,85 +483,13 @@ export default function App() {
   // @ts-ignore — kept for ACXD pipeline; called by Connect widget contact attributes flow
   // eslint-disable-next-line
   const handleCustomerOmnichannelContact = async (
-    channel: 'WEBRTC' | 'CHAT',
+    channel: 'CHAT',
     loginId: string
   ) => {
     setLoading(true);
     const callerId = customerPhone || loginId;
     addLog(`Customer initiated [${channel}] contact (${callerId}, Plate: ${carPlate})...`);
 
-
-    // ── VOICE: StartWebRTCContact → Chime SDK (real VOICE contact) ─────────
-    // The widget amazon_connect() API is CHAT-only. For voice we must use
-    // StartWebRTCContact (Lambda) which creates a real VOICE contact.
-    // The contact flows through RoadAssistance-1 → ConnectParticipantWithAgenticCX
-    // (SAM1610) which activates AMAZON_AGENTIC_VOICE ASR + KATIE TTS.
-    if (channel === 'WEBRTC') {
-      addLog('📞 Starting WebRTC voice call via Amazon Connect...');
-      try {
-        const anyMutations = client.mutations as any;
-        if (typeof anyMutations.startConnectSession !== 'function') {
-          throw new Error('startConnectSession mutation not available');
-        }
-        const voiceRes = await withRetry(
-          () => anyMutations.startConnectSession(
-            { channel: 'WEBRTC', customerIdentifier: callerId, plateNumber: carPlate, locationGeohash: geohashInput },
-            { authMode: 'apiKey' }
-          ),
-          3, 2000,
-          (attempt, waitMs) => addLog(`[Voice] Throttled — retrying in ${waitMs}ms (attempt ${attempt}/3)`)
-        );
-        const cid      = (voiceRes as any)?.data?.contactId;
-        const connJson = (voiceRes as any)?.data?.connectionDataJson;
-        if (!cid || !connJson) {
-          throw new Error('No ContactId or ConnectionData returned from StartWebRTCContact');
-        }
-        addLog(`Amazon Connect Voice ContactId: ${cid}`);
-
-        const connData = JSON.parse(connJson);
-        if (!connData.Meeting || !connData.Attendee) {
-          const missing = !connData.Meeting ? 'Meeting' : 'Attendee';
-          throw new Error(`ConnectionData missing key: "${missing}" — check Lambda logs`);
-        }
-        addLog(`WebRTC ConnectionData received — MeetingId: ${connData.Meeting.MeetingId?.slice(0,12)}…`);
-
-        // Join the Chime meeting — this connects audio to the SAM1610 VOICE contact
-        const { DefaultMeetingSession, ConsoleLogger, LogLevel,
-                DefaultDeviceController, MeetingSessionConfiguration } = await import('amazon-chime-sdk-js');
-        const logger     = new ConsoleLogger('RoadAssist-Voice', LogLevel.WARN);
-        const deviceCtrl = new DefaultDeviceController(logger);
-        const config     = new MeetingSessionConfiguration(connData.Meeting, connData.Attendee);
-        const session    = new DefaultMeetingSession(config, logger, deviceCtrl);
-
-        // Bind audio output element
-        const audioEl = document.getElementById('webrtc-audio-out') as HTMLAudioElement;
-        if (audioEl) session.audioVideo.bindAudioElement(audioEl);
-
-        // Start mic input
-        const audioInputs = await session.audioVideo.listAudioInputDevices();
-        if (audioInputs.length > 0) {
-          await session.audioVideo.startAudioInput(audioInputs[0].deviceId);
-        }
-        await session.audioVideo.start();
-        (window as any).__chimeVoiceSession = session;
-
-        // Observe session end
-        session.audioVideo.addObserver({
-          audioVideoDidStop: () => {
-            addLog('Voice call ended.');
-            (window as any).__chimeVoiceSession = null;
-          },
-        });
-
-        addLog('🔴 LIVE — SAM1610 AI Agent voice session active. Speak now — KATIE will respond.');
-      } catch (voiceErr: any) {
-        console.error('[Voice] Error:', voiceErr);
-        addLog(`Voice call error: ${voiceErr.message}`);
-      } finally {
-        setLoading(false);
-      }
-      return;
-    }
 
     // ── CHAT: Use Amazon Connect Widget (amazon_connect('open')) ─────────────
     // The widget creates its own CHAT contact → flows through RoadAssistance-1
@@ -1720,8 +1648,6 @@ export default function App() {
               ))}
             </div>
           </div>
-          {/* Hidden audio element — Chime SDK binds SAM1610 voice output here */}
-          <audio id="webrtc-audio-out" autoPlay style={{ visibility: 'hidden', position: 'absolute', width: 0, height: 0 }} />
         </div>
       )}
     </Authenticator>
