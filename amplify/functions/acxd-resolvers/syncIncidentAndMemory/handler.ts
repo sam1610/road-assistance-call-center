@@ -380,7 +380,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
           ':ts':   nowIso,
           ':lang': safeLanguage,
           ...(safeIncidentType !== 'UNKNOWN' ? { ':it': safeIncidentType } : {}),
-          ...(channel ? { ':ch': channel === 'VOICE' ? 'VOICE' : 'CHAT' } : {}),
+          ...(channel ? { ':ch': channel === 'VOICE' ? 'VOICE' : channel === 'WEBRTC' ? 'WEBRTC' : 'CHAT' } : {}),
         },
       }));
       console.log(`[syncIncidentAndMemory] Updated existing incident ${incidentId} with geohash ${safeGeohash}`);
@@ -429,7 +429,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
             customerId:          customerIdentifier,
             customerPhone:       finalCustomerPhone,
             languagePreference:  safeLanguage,
-            channelType:         channel === 'VOICE' ? 'VOICE' : 'CHAT',
+            channelType:         channel === 'VOICE' ? 'VOICE' : channel === 'WEBRTC' ? 'WEBRTC' : 'CHAT',
             incidentPlate:       safePlateNumber,
             locationGeohash:     safeGeohash,
             initialContactId:    contactId,

@@ -278,6 +278,7 @@ export default function App() {
             return MAP[raw.toLowerCase()] ?? raw;
           })(),
           locationGeohash:
+            (item.locationGeohash as string) ||
             parsedData.locationGeohash ||
             'thev0z',
           assignedTruckId: resolvedTruck,
@@ -320,7 +321,11 @@ export default function App() {
           (i) => i.incidentId === activeIncident.incidentId
         );
         // Only update active incident if data actually changed (prevents flicker)
-        if (updatedActive && updatedActive.incidentStatus !== activeIncident.incidentStatus) {
+        if (updatedActive && (
+          updatedActive.incidentStatus !== activeIncident.incidentStatus ||
+          updatedActive.locationGeohash !== activeIncident.locationGeohash ||
+          updatedActive.assignedTruckId !== activeIncident.assignedTruckId
+        )) {
           setActiveIncident(updatedActive);
         }
       } else if (parsed.length > 0) {
