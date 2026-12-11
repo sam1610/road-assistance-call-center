@@ -38,11 +38,7 @@
         'application/vnd.amazonaws.connect.message.interactive.response'
       ]);
 
-      // Hide the native Connect FAB — React RoadAssistWidget is the only UI.
-      amazon_connect('customLaunchBehavior', {
-        skipIconButtonAndAutoOpen: false,
-        alwaysHideWidgetButton: true,
-      });
+      // Native Connect FAB visible for chat and web calling.
 
       // ── Geolocation injection for the native FAB button ─────────────────
       // window.__connectGeohash is a live slot kept in sync by two writers:

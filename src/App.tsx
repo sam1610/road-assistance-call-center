@@ -1656,6 +1656,16 @@ function AuthenticatedApp() {
             </div>
           </div>
         </div>
+      <RoadAssistWidget
+        onStartChat={() => {}}
+        onStartCall={() => {}}
+        chatConnected={false}
+        callStatus="idle"
+        activeIncidentStatus={activeIncident?.incidentStatus}
+        customerPhone={customerPhone}
+        customerPlate={carPlate}
+        locationGeohash={geohashInput}
+      />
   );
 }
 
