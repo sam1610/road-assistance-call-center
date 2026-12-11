@@ -984,6 +984,7 @@ function AuthenticatedApp() {
 
   const { signOut, user } = useAuthenticator((ctx) => [ctx.user]);
   return (
+    <>
         <div
           className="app-root"
         >
@@ -1666,6 +1667,7 @@ function AuthenticatedApp() {
         customerPlate={carPlate}
         locationGeohash={geohashInput}
       />
+    </>
   );
 }
 
