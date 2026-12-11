@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Amplify } from 'aws-amplify';
 import { Authenticator } from '@aws-amplify/ui-react';
@@ -984,7 +984,7 @@ export default function App() {
 
   return (
     <Authenticator loginMechanisms={['email', 'phone_number']}>
-      {({ signOut, user }) => (
+      {({ signOut, user }): React.ReactElement => (
         <div
           className="app-root"
         >
