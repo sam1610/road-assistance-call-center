@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { Amplify } from 'aws-amplify';
-import { Authenticator } from '@aws-amplify/ui-react';
+import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 import { generateClient } from 'aws-amplify/data';
 import { getCurrentUser } from 'aws-amplify/auth';
@@ -93,7 +93,7 @@ export async function withRetry<T>(
 }
 
 
-export default function App() {
+function AuthenticatedApp() {
   const [activePersona, setActivePersona] = useState<PersonaTab>('CUSTOMER');
 
   // ─── Customer Persona State ────────────────────────────────────────────────
@@ -982,9 +982,8 @@ export default function App() {
     finally { setUpdatingMissionId(null); }
   };
 
+  const { signOut, user } = useAuthenticator((ctx) => [ctx.user]);
   return (
-    <Authenticator loginMechanisms={['email', 'phone_number']}>
-      {({ signOut, user }): React.ReactElement => (
         <div
           className="app-root"
         >
@@ -1657,17 +1656,13 @@ export default function App() {
             </div>
           </div>
         </div>
-      )}
-      <RoadAssistWidget
-        onStartChat={() => {}}
-        onStartCall={() => {}}
-        chatConnected={false}
-        callStatus="idle"
-        activeIncidentStatus={activeIncident?.incidentStatus}
-        customerPhone={customerPhone}
-        customerPlate={carPlate}
-        locationGeohash={geohashInput}
-      />
+  );
+}
+
+export default function App() {
+  return (
+    <Authenticator loginMechanisms={['email', 'phone_number']}>
+      <AuthenticatedApp />
     </Authenticator>
   );
 }
