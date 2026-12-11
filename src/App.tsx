@@ -8,7 +8,6 @@ import { getCurrentUser } from 'aws-amplify/auth';
 import type { Schema } from '../amplify/data/resource';
 import ngeohash from 'ngeohash';
 import TruckMap from './components/TruckMap';
-import { RoadAssistWidget } from './components/RoadAssistWidget';
 import 'amazon-connect-chatjs'; // registers window.connect.ChatSession as side-effect
 // NOTE: amazon-connect-streams intentionally NOT imported
 // NOTE: amazon-connect-streams is NOT imported — it resets connect.core
@@ -984,7 +983,6 @@ function AuthenticatedApp() {
 
   const { signOut, user } = useAuthenticator((ctx) => [ctx.user]);
   return (
-    <>
         <div
           className="app-root"
         >
@@ -1657,17 +1655,6 @@ function AuthenticatedApp() {
             </div>
           </div>
         </div>
-      <RoadAssistWidget
-        onStartChat={() => {}}
-        onStartCall={() => {}}
-        chatConnected={false}
-        callStatus="idle"
-        activeIncidentStatus={activeIncident?.incidentStatus}
-        customerPhone={customerPhone}
-        customerPlate={carPlate}
-        locationGeohash={geohashInput}
-      />
-    </>
   );
 }
 
