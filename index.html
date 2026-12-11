@@ -38,9 +38,7 @@
         'application/vnd.amazonaws.connect.message.interactive.response'
       ]);
 
-      // ── Hide native widget launcher FAB and call screen entirely ──────────
-      // We drive all UI from our own React panel. The widget runs silently
-      // in the background handling WebRTC audio and chat.
+      // Hide the native Connect FAB — React RoadAssistWidget is the only UI.
       amazon_connect('customLaunchBehavior', {
         skipIconButtonAndAutoOpen: false,
         alwaysHideWidgetButton: true,
