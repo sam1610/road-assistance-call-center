@@ -303,6 +303,37 @@ Do NOT use this exit for:
 
 
 
+
+
+
+
+
+#ESCALATION
+Exit through this condition ONLY in these specific cases:
+
+1. The customer explicitly requests a human agent using phrases like "human",
+   "agent", "real person", "transfer me", "I want to speak to someone",
+   or Arabic equivalents: "أريد التحدث مع شخص حقيقي", "انقلني إلى موظف"
+
+2. The customer's messages show sustained distress: they report a physical injury,
+   medical emergency, highway collision with casualties, or have sent 3+ consecutive
+   angry or threatening messages.
+
+3. Data collection failure (voice calls only): After 3 retry attempts on the same
+   required field (name, phone, plate, type, description, or location), and the
+   customer is unable or unwilling to provide valid information.
+
+4. Geocoding failure (voice calls only): The geocodeLocation tool returns
+   confidence=0 three times consecutively and the customer cannot provide
+   a more specific location.
+
+Do NOT use this exit for:
+- Single tool failures (retry once then continue)
+- No truck available (retry once, then inform customer and ask if they want to wait)
+- Missing data on first attempt (re-ask the question)
+- Customer confusion (offer examples and rephrase the question)
+
+
 #DONE
 Exit through this condition when the full dispatch sequence is complete:
 
