@@ -63,7 +63,9 @@ function normaliseString(raw: unknown, fallback = 'UNKNOWN'): string {
 // ── normalizePhone ─────────────────────────────────────────────────────────────
 function normalizePhone(phone: string | undefined): string | undefined {
   if (!phone) return undefined;
-  // Remove all non-digit characters
+  // If it looks like an email, return as-is — do not strip characters
+  if (phone.includes('@')) return phone;
+  // Remove all non-digit characters for phone numbers
   return phone.replace(/\D/g, '');
 }
 
@@ -99,9 +101,11 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     : (customerIdentifierFallback && String(customerIdentifierFallback).trim())
     ? String(customerIdentifierFallback).trim()
     : '';
-  // Normalize: strip leading + and all non-digit characters for DynamoDB PK lookup
-  // e.g. '+97333787388' → '97333787388'
-  const customerIdentifier = rawId ? rawId.replace(/^\+/, '').replace(/\D/g, '') || rawId : '';
+  // Normalize: strip leading + and all non-digit characters for phone numbers.
+  // For emails (contain @), keep as-is — stripping would produce an empty string.
+  const customerIdentifier = rawId
+    ? (rawId.includes('@') ? rawId : rawId.replace(/^\+/, '').replace(/\D/g, '') || rawId)
+    : '';
 
   if (!contactId || !customerIdentifier) {
     // Lookup-only mode: contactId or customerIdentifier missing
