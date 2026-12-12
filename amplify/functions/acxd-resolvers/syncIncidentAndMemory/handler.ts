@@ -109,7 +109,55 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
 
   if (!contactId || !customerIdentifier) {
     // Lookup-only mode: contactId or customerIdentifier missing
-    // Return guest profile gracefully so contact flow can handle it
+    // For WebRTC voice calls, customerIdentifier arrives empty because the widget's
+    // contact attributes are set on the chat contact, not the voice contact.
+    // If we have a contactId but no customerIdentifier, use a temp identifier
+    // so the agent at least has an incidentId to work with.
+    const tempId = contactId ? `WEBRTC_${contactId.slice(0, 8)}` : '';
+    if (contactId && !customerIdentifier) {
+      console.warn('[syncIncidentAndMemory] WebRTC voice call: no customerIdentifier, using temp ID', { contactId, tempId });
+      // Fall through with tempId — create a minimal incident so the agent has incidentId
+      const nowIso = new Date().toISOString();
+      const incidentId = (await import('ulid')).then ? (await import('ulid')).ulid() : require('ulid').ulid();
+      const { ulid } = await import('ulid');
+      const iid = ulid();
+      await (await import('@aws-sdk/lib-dynamodb')).then ? undefined : undefined;
+      const { PutCommand: PC } = await import('@aws-sdk/lib-dynamodb');
+      await ddb.send(new PC({
+        TableName: TABLE_NAME,
+        Item: {
+          PK: `INC#${iid}`, SK: 'METADATA',
+          entityType: 'INCIDENT_METADATA', status: 'INTAKE',
+          recordCreatedAt: nowIso, createdAt: nowIso, updatedAt: nowIso,
+          incidentType: 'UNKNOWN', incidentDescription: 'WebRTC call - details to be collected by agent',
+          customerPhone: tempId, incidentPlate: 'UNKNOWN',
+          locationGeohash: 'LOCATION_REQUIRED',
+          coveredByPolicy: false, dispatchFeeAmount: 50,
+          paymentStatus: 'PENDING_CUSTOMER_PAYMENT',
+          GSI1PK: `CUST#${tempId}`, GSI1SK: `STATUS#OPEN#${nowIso}`,
+          GSI4PK: 'OPS_STATUS#INTAKE', GSI4SK: `SEV#NORMAL#${nowIso}`,
+          agentCoreMemoryId: AGENTCORE_MEMORY_ID,
+          agentCoreActorIdCustomer: `CUST#${tempId}`,
+          agentCoreActorIdVehicle: 'VEH#UNKNOWN',
+          agentCoreSessionId: iid,
+          data: JSON.stringify({
+            incidentId: iid, customerId: tempId, customerPhone: tempId,
+            channelType: 'WEBRTC', incidentPlate: 'UNKNOWN',
+            locationGeohash: 'LOCATION_REQUIRED', initialContactId: contactId,
+            incidentStatus: 'INTAKE', createdAt: nowIso,
+          }),
+        },
+      }));
+      return {
+        incidentId: iid, customerId: tempId, customerPhone: tempId,
+        customerName: 'Guest', membershipTier: 'GUEST', defaultPlate: 'UNKNOWN',
+        incidentType: 'UNKNOWN', incidentDescription: '', locationGeohash: 'LOCATION_REQUIRED',
+        languagePreference: 'en', agentCoreMemoryId: AGENTCORE_MEMORY_ID,
+        agentCoreActorIdCustomer: `CUST#${tempId}`,
+        agentCoreActorIdVehicle: 'VEH#UNKNOWN', agentCoreSessionId: iid,
+      };
+    }
+    // No contactId at all — return guest profile
     console.warn('[syncIncidentAndMemory] Lookup mode: missing identifiers, returning Guest profile', {
       contactId, rawCustomerIdentifier, customerIdentifierFallback,
       voicePhoneNumber, source: eventSource,
