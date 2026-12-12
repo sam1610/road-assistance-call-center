@@ -92,6 +92,30 @@ export async function withRetry<T>(
 }
 
 
+
+// ── Safari browser notice for Web Calling audio limitation ───────────────────
+function SafariBanner() {
+  const [dismissed, setDismissed] = React.useState(false);
+  if (dismissed) return null;
+  return (
+    <div style={{
+      backgroundColor: '#1e293b', border: '1px solid #f59e0b',
+      borderRadius: '8px', padding: '10px 14px', margin: '0 0 12px 0',
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+      gap: '12px', fontSize: '13px', color: '#fbbf24',
+    }}>
+      <span>
+        🌐 <strong>Safari detected:</strong> For best voice call quality, use Chrome or Edge.
+        On Safari, if you don't hear the agent, please use <strong>Chat</strong> instead.
+      </span>
+      <button
+        onClick={() => setDismissed(true)}
+        style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '16px', flexShrink: 0 }}
+      >✕</button>
+    </div>
+  );
+}
+
 function AuthenticatedApp() {
   const [activePersona, setActivePersona] = useState<PersonaTab>('CUSTOMER');
 
@@ -986,6 +1010,11 @@ function AuthenticatedApp() {
         <div
           className="app-root"
         >
+
+      {/* ── Safari Web Calling Notice ─────────────────────────────────── */}
+      {/^((?!chrome|android|crios|fxios|edg).)*safari/i.test(navigator.userAgent) && (
+        <SafariBanner />
+      )}
           {/* Top Header */}
           <header
             style={{
