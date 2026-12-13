@@ -418,3 +418,15 @@
   width: 100%;
   max-width: 420px;
 }
+
+/* ── Block Connect widget touch events on login screen ──────
+   The Connect widget script injects a fixed-position div at
+   page load, before authentication. On mobile this invisible
+   overlay intercepts all taps on the login form.
+   We disable pointer-events on the entire widget container
+   globally; RoadAssistWidget re-enables them on its own FAB. */
+div[id*="amazon-connect"],
+div[class*="amazon-connect"],
+iframe[src*="connectwidget"] {
+  pointer-events: none !important;
+}
