@@ -118,12 +118,8 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
       console.warn('[syncIncidentAndMemory] WebRTC voice call: no customerIdentifier, using temp ID', { contactId, tempId });
       // Fall through with tempId — create a minimal incident so the agent has incidentId
       const nowIso = new Date().toISOString();
-      const incidentId = (await import('ulid')).then ? (await import('ulid')).ulid() : require('ulid').ulid();
-      const { ulid } = await import('ulid');
       const iid = ulid();
-      await (await import('@aws-sdk/lib-dynamodb')).then ? undefined : undefined;
-      const { PutCommand: PC } = await import('@aws-sdk/lib-dynamodb');
-      await ddb.send(new PC({
+      await ddb.send(new PutCommand({
         TableName: TABLE_NAME,
         Item: {
           PK: `INC#${iid}`, SK: 'METADATA',
