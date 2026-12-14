@@ -116,9 +116,11 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     const tempId = contactId ? `WEBRTC_${contactId.slice(0, 8)}` : '';
     if (contactId && !customerIdentifier) {
       console.warn('[syncIncidentAndMemory] WebRTC voice call: no customerIdentifier, using temp ID', { contactId, tempId });
-      // Fall through with tempId — create a minimal incident so the agent has incidentId
       const nowIso = new Date().toISOString();
       const iid = ulid();
+      // Use the GPS geohash from widget if available, otherwise LOCATION_REQUIRED
+      const tempGeo = (locationGeohash && locationGeohash !== 'LOCATION_REQUIRED' && locationGeohash !== 'thev0z')
+        ? locationGeohash : 'LOCATION_REQUIRED';
       await ddb.send(new PutCommand({
         TableName: TABLE_NAME,
         Item: {
@@ -127,7 +129,8 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
           recordCreatedAt: nowIso, createdAt: nowIso, updatedAt: nowIso,
           incidentType: 'UNKNOWN', incidentDescription: 'WebRTC call - details to be collected by agent',
           customerPhone: tempId, incidentPlate: 'UNKNOWN',
-          locationGeohash: 'LOCATION_REQUIRED',
+          locationGeohash: tempGeo,
+          channelType: 'WEBRTC',
           coveredByPolicy: false, dispatchFeeAmount: 50,
           paymentStatus: 'PENDING_CUSTOMER_PAYMENT',
           GSI1PK: `CUST#${tempId}`, GSI1SK: `STATUS#OPEN#${nowIso}`,
@@ -139,7 +142,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
           data: JSON.stringify({
             incidentId: iid, customerId: tempId, customerPhone: tempId,
             channelType: 'WEBRTC', incidentPlate: 'UNKNOWN',
-            locationGeohash: 'LOCATION_REQUIRED', initialContactId: contactId,
+            locationGeohash: tempGeo, initialContactId: contactId,
             incidentStatus: 'INTAKE', createdAt: nowIso,
           }),
         },
@@ -147,7 +150,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
       return {
         incidentId: iid, customerId: tempId, customerPhone: tempId,
         customerName: 'Guest', membershipTier: 'GUEST', defaultPlate: 'UNKNOWN',
-        incidentType: 'UNKNOWN', incidentDescription: '', locationGeohash: 'LOCATION_REQUIRED',
+        incidentType: 'UNKNOWN', incidentDescription: '', locationGeohash: tempGeo,
         languagePreference: 'en', agentCoreMemoryId: AGENTCORE_MEMORY_ID,
         agentCoreActorIdCustomer: `CUST#${tempId}`,
         agentCoreActorIdVehicle: 'VEH#UNKNOWN', agentCoreSessionId: iid,

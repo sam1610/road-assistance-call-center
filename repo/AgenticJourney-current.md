@@ -224,7 +224,12 @@ Proceed to Step 3 immediately
 The only reason to NOT proceed to Step 3 is if truckId comes back as null or empty — in that case, return to Step 1 and retry once.
 
 
-Step 3 — Present resultUsing the values returned by locateAndFindNearestTruck, send this message: English (if {languagePreference} ≠ ar): "Great news! [driverName] is on his way in a [truckType] truck and should arrive in about [estimatedArrivalMinutes] minutes. You can reach him directly at [driverPhone]." Arabic (if {languagePreference}ce} = ar): "خبر سار! [driverName] في طريقه إليك بشاحنة [truckType] وسيصل خلال [estimatedArrivalMinutes] دقيقة تقريباً. يمكنك التواصل معه مباشرة على [driverPhone]." Use driverName, truckType, estimatedArrivalMinutes, driverPhone from the locateAndFindNearestTruck response. If driverName is null, say "your driver". If driverPhone is null, omit the phone line.
+Step 3 — Present result
+Using the values returned by locateAndFindNearestTruck, send this message.
+Map truckType to human-readable: FLATBED → "flatbed", HEAVY_TOW → "heavy tow", default → "tow".
+If {languagePreference} = "ar": "خبر سار! [driverName] في طريقه إليك بشاحنة [truckType] وسيصل خلال [estimatedArrivalMinutes] دقيقة تقريباً. يمكنك التواصل معه مباشرة على [driverPhone]."
+If {languagePreference} is not "ar": "Great news! [driverName] is on his way in a [truckType] truck and should arrive in about [estimatedArrivalMinutes] minutes. You can reach him directly at [driverPhone]."
+Use driverName, truckType, estimatedArrivalMinutes, driverPhone from the locateAndFindNearestTruck response. If driverName is null or empty, say "your driver". If driverPhone is null or empty, omit the phone line entirely.
 Step 4 — Wrap up
 Call wrapUpIncidentAnalytics with a 2-sentence conversation summary, sentimentLabel (POSITIVE/NEUTRAL/NEGATIVE), and sentimentScore (0.0 to 1.0).
 

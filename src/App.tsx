@@ -318,9 +318,7 @@ function AuthenticatedApp() {
             (item.sentimentLabel as any) || parsedData.sentimentLabel || 'NEUTRAL',
           sentimentScore: item.sentimentScore ?? parsedData.sentimentScore ?? 0.78,
           channelType: (() => {
-            const ch = parsedData.channelType || parsedData.channel || 'CHAT';
-            // Normalise legacy WEBRTC value: if voicePhoneNumber is present it's
-            // a real voice call → show VOICE. If not, it may be a web call → WEBRTC.
+            const ch = (item.channelType as string) || parsedData.channelType || parsedData.channel || 'CHAT';
             if (ch === 'WEBRTC') return parsedData.voicePhoneNumber ? 'VOICE' : 'WEBRTC';
             return ch;
           })(),
