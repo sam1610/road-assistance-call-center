@@ -218,6 +218,8 @@ function AuthenticatedApp() {
     if (geohashInput === lastWrittenGeoRef.current) return; // skip if unchanged
     lastWrittenGeoRef.current = geohashInput;
     const id = customerPhone.replace(/^\+/, '');
+    // TTL = 2 hours from now — DynamoDB auto-deletes stale session records
+    const ttlSeconds = Math.floor(Date.now() / 1000) + 7200;
     const payload = JSON.stringify({ locationGeohash: geohashInput, updatedAt: new Date().toISOString() });
     // Use upsert pattern — update first, create if missing
     client.models.RoadAssistRecord.update(
