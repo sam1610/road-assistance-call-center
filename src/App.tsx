@@ -355,11 +355,17 @@ function AuthenticatedApp() {
         };
       });
 
+      // Filter out SUPERSEDED temp incidents (WEBRTC_xxx) and stale placeholders
+      const filtered = parsed.filter(i =>
+        i.incidentStatus !== 'SUPERSEDED' &&
+        !i.customerIdentifier.startsWith('WEBRTC_')
+      );
+
       // Sort NEWEST AT THE TOP
-      parsed.sort(
+      filtered.sort(
         (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
       );
-      setAllIncidents(parsed);
+      setAllIncidents(filtered);
 
       if (activeIncident) {
         const updatedActive = parsed.find(

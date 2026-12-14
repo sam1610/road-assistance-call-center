@@ -523,6 +523,46 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     );
     console.log(`[syncIncidentAndMemory] Created incident ${incidentId} type="${safeIncidentType}" plate="${safePlateNumber}".`);
 
+    // ── Close any orphaned WEBRTC temp incident for this contactId ────────────
+    // The flow pre-call Lambda creates a temp incident (WEBRTC_xxx) before the
+    // agent collects data. Once the real incident is created here, mark the temp
+    // one as SUPERSEDED so the Admin UI shows only the real incident.
+    if (contactId) {
+      try {
+        const tempId = `WEBRTC_${contactId.slice(0, 8)}`;
+        // Find the temp incident by its GSI1PK (CUST#WEBRTC_xxx)
+        const tempQuery = await ddb.send(new QueryCommand({
+          TableName: TABLE_NAME,
+          IndexName: 'CustomerActiveIncidentIndex',
+          KeyConditionExpression: 'GSI1PK = :pk AND begins_with(GSI1SK, :skPrefix)',
+          ExpressionAttributeValues: {
+            ':pk': `CUST#${tempId}`,
+            ':skPrefix': 'STATUS#OPEN#',
+          },
+          Limit: 1,
+        }));
+        const tempIncident = tempQuery.Items?.[0];
+        if (tempIncident) {
+          const tempIncId = (tempIncident.PK as string).replace('INC#', '');
+          const { UpdateCommand: UC2 } = await import('@aws-sdk/lib-dynamodb');
+          await ddb.send(new UC2({
+            TableName: TABLE_NAME,
+            Key: { PK: `INC#${tempIncId}`, SK: 'METADATA' },
+            UpdateExpression: 'SET #status = :st, updatedAt = :ts, GSI1SK = :newsk',
+            ExpressionAttributeNames: { '#status': 'status' },
+            ExpressionAttributeValues: {
+              ':st': 'SUPERSEDED',
+              ':ts': nowIso,
+              ':newsk': `STATUS#CLOSED#${nowIso}`,
+            },
+          }));
+          console.log(`[syncIncidentAndMemory] Closed temp incident ${tempIncId} → superseded by ${incidentId}`);
+        }
+      } catch (e) {
+        console.warn('[syncIncidentAndMemory] Temp incident cleanup failed (non-critical):', e);
+      }
+    }
+
     // Publish to AppSync so the Admin Dashboard receives this new incident in real time
     const APPSYNC_URL = process.env.APPSYNC_ENDPOINT;
     const APPSYNC_KEY = process.env.APPSYNC_API_KEY;
