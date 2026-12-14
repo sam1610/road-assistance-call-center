@@ -197,10 +197,6 @@ function AuthenticatedApp() {
   }, []); // intentionally empty: run once on mount
 
   // ── Sync all customer state → window.__connect* slots ───────────────────────
-  // The native Connect widget FAB reads these slots at the exact moment it
-  // calls StartChatContact, via Object.defineProperty getters in index.html.
-  // All five slots are kept live so the FAB always sends complete context
-  // regardless of when the user opens it relative to React mounting.
   useEffect(() => {
     const w = window as any;
     w.__connectGeohash      = geohashInput      || 'thev0z';
@@ -208,6 +204,41 @@ function AuthenticatedApp() {
     w.__connectPlateNumber  = carPlate           || 'UNKNOWN';
     w.__connectIncidentType = incidentType       || 'UNKNOWN';
     w.__connectDescription  = incidentDescription || 'None provided';
+
+    // ── Persist GPS geohash to DynamoDB so the voice contact flow can read it ─
+    // WebRTC voice contacts do not carry widget contact attributes.
+    // We write the live geohash to a SESSION# record keyed by customerPhone
+    // so the syncIncidentAndMemory Lambda can look it up by customerIdentifier.
+    if (customerPhone && customerPhone !== 'guest' && geohashInput && geohashInput !== 'thev0z') {
+      client.models.RoadAssistRecord.update(
+        {
+          PK: `CUST#${customerPhone.replace(/^\+/, '')}`,
+          SK: 'SESSION',
+          entityType: 'CUSTOMER_SESSION',
+          status: 'ACTIVE',
+          data: JSON.stringify({
+            locationGeohash: geohashInput,
+            updatedAt: new Date().toISOString(),
+          }),
+        },
+        { authMode: 'apiKey' }
+      ).catch(() => {
+        // SESSION record may not exist yet — create it
+        client.models.RoadAssistRecord.create(
+          {
+            PK: `CUST#${customerPhone.replace(/^\+/, '')}`,
+            SK: 'SESSION',
+            entityType: 'CUSTOMER_SESSION',
+            status: 'ACTIVE',
+            data: JSON.stringify({
+              locationGeohash: geohashInput,
+              updatedAt: new Date().toISOString(),
+            }),
+          } as any,
+          { authMode: 'apiKey' }
+        ).catch(() => {});
+      });
+    }
   }, [geohashInput, customerPhone, carPlate, incidentType, incidentDescription]);
 
   // ─── Fetch All Incidents from Single-Table (Sorted Newest First) ───────────

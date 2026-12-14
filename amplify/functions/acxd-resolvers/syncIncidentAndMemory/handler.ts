@@ -228,7 +228,30 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     }
   }
   const safeIncidentType = rawIncidentType;
-  const safeGeohash      = normaliseString(locationGeohash, 'LOCATION_REQUIRED');
+  let safeGeohash = normaliseString(locationGeohash, 'LOCATION_REQUIRED');
+
+  // ── SESSION geohash fallback for WebRTC voice calls ───────────────────────
+  // WebRTC contacts do not carry widget contact attributes so locationGeohash
+  // arrives empty. The React app writes the live GPS to CUST#<id>/SESSION.
+  // Look it up here when safeGeohash is missing.
+  if ((safeGeohash === 'LOCATION_REQUIRED' || !safeGeohash) && customerIdentifier) {
+    try {
+      const sessionRes = await ddb.send(new GetCommand({
+        TableName: TABLE_NAME,
+        Key: { PK: `CUST#${customerIdentifier}`, SK: 'SESSION' },
+      }));
+      if (sessionRes.Item?.data) {
+        const sd = typeof sessionRes.Item.data === 'string'
+          ? JSON.parse(sessionRes.Item.data) : sessionRes.Item.data;
+        if (sd?.locationGeohash && sd.locationGeohash !== 'thev0z') {
+          safeGeohash = sd.locationGeohash;
+          console.log(`[syncIncidentAndMemory] GPS geohash from SESSION record: ${safeGeohash}`);
+        }
+      }
+    } catch (e) {
+      console.warn('[syncIncidentAndMemory] SESSION geohash lookup failed:', e);
+    }
+  }
 
   let safeDescription = normaliseString(incidentDescription, 'None provided');
   if (!safeDescription || safeDescription.trim() === '') {
