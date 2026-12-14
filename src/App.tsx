@@ -204,42 +204,32 @@ function AuthenticatedApp() {
     w.__connectPlateNumber  = carPlate           || 'UNKNOWN';
     w.__connectIncidentType = incidentType       || 'UNKNOWN';
     w.__connectDescription  = incidentDescription || 'None provided';
-
-    // ── Persist GPS geohash to DynamoDB so the voice contact flow can read it ─
-    // WebRTC voice contacts do not carry widget contact attributes.
-    // We write the live geohash to a SESSION# record keyed by customerPhone
-    // so the syncIncidentAndMemory Lambda can look it up by customerIdentifier.
-    if (customerPhone && customerPhone !== 'guest' && geohashInput && geohashInput !== 'thev0z') {
-      client.models.RoadAssistRecord.update(
-        {
-          PK: `CUST#${customerPhone.replace(/^\+/, '')}`,
-          SK: 'SESSION',
-          entityType: 'CUSTOMER_SESSION',
-          status: 'ACTIVE',
-          data: JSON.stringify({
-            locationGeohash: geohashInput,
-            updatedAt: new Date().toISOString(),
-          }),
-        },
-        { authMode: 'apiKey' }
-      ).catch(() => {
-        // SESSION record may not exist yet — create it
-        client.models.RoadAssistRecord.create(
-          {
-            PK: `CUST#${customerPhone.replace(/^\+/, '')}`,
-            SK: 'SESSION',
-            entityType: 'CUSTOMER_SESSION',
-            status: 'ACTIVE',
-            data: JSON.stringify({
-              locationGeohash: geohashInput,
-              updatedAt: new Date().toISOString(),
-            }),
-          } as any,
-          { authMode: 'apiKey' }
-        ).catch(() => {});
-      });
-    }
   }, [geohashInput, customerPhone, carPlate, incidentType, incidentDescription]);
+
+  // ── Persist GPS geohash to SESSION record for WebRTC voice calls ───────────
+  // WebRTC voice contacts carry no widget contact attributes, so the flow
+  // Lambda cannot read locationGeohash from the contact. We write it to
+  // CUST#<id>/SESSION whenever it changes so the Lambda can look it up.
+  // Using a ref to avoid writing the same geohash repeatedly.
+  const lastWrittenGeoRef = React.useRef<string>('');
+  useEffect(() => {
+    if (!customerPhone || customerPhone === 'guest') return;
+    if (!geohashInput || geohashInput === 'thev0z') return;
+    if (geohashInput === lastWrittenGeoRef.current) return; // skip if unchanged
+    lastWrittenGeoRef.current = geohashInput;
+    const id = customerPhone.replace(/^\+/, '');
+    const payload = JSON.stringify({ locationGeohash: geohashInput, updatedAt: new Date().toISOString() });
+    // Use upsert pattern — update first, create if missing
+    client.models.RoadAssistRecord.update(
+      { PK: `CUST#${id}`, SK: 'SESSION', entityType: 'CUSTOMER_SESSION', status: 'ACTIVE', data: payload } as any,
+      { authMode: 'apiKey' }
+    ).catch(() => {
+      client.models.RoadAssistRecord.create(
+        { PK: `CUST#${id}`, SK: 'SESSION', entityType: 'CUSTOMER_SESSION', status: 'ACTIVE', data: payload } as any,
+        { authMode: 'apiKey' }
+      ).catch(() => {});
+    });
+  }, [geohashInput, customerPhone]);
 
   // ─── Fetch All Incidents from Single-Table (Sorted Newest First) ───────────
   const fetchIncidents = useCallback(async () => {
