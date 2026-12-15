@@ -65,8 +65,9 @@ function normalizePhone(phone: string | undefined): string | undefined {
   if (!phone) return undefined;
   // If it looks like an email, return as-is — do not strip characters
   if (phone.includes('@')) return phone;
-  // Remove all non-digit characters for phone numbers
-  return phone.replace(/\D/g, '');
+  // Remove all non-digit characters for phone numbers (strips dashes, spaces, parens)
+  const digits = phone.replace(/\D/g, '');
+  return digits || undefined;
 }
 
 export const handler = async (event: any): Promise<IncidentMemoryContext> => {
@@ -102,7 +103,8 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     ? String(customerIdentifierFallback).trim()
     : '';
   // Normalize: strip leading + and all non-digit characters for phone numbers.
-  // For emails (contain @), keep as-is — stripping would produce an empty string.
+  // For emails (contain @), keep as-is.
+  // e.g. '+97333787388' → '97333787388', '337-87-388' → '33787388'
   const customerIdentifier = rawId
     ? (rawId.includes('@') ? rawId : rawId.replace(/^\+/, '').replace(/\D/g, '') || rawId)
     : '';
