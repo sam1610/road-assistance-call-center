@@ -46,17 +46,54 @@ export const handler: AppSyncResolverHandler<
   }
   // --- END OF UNIVERSAL ADAPTER ---
 
-  const { incidentId } = args;
-  // If locationGeohash is missing or unresolved, fall back to Bahrain center.
-  // This allows dispatch even when the customer hasn't provided a precise location yet.
-  // The RouteMatrix will still pick the nearest truck from the fleet.
+  let { incidentId } = args;
   const BAHRAIN_CENTER = 'thev0z';
-  const locationGeohash: string = (args.locationGeohash && args.locationGeohash !== 'LOCATION_REQUIRED')
+  let locationGeohash: string = (args.locationGeohash && args.locationGeohash !== 'LOCATION_REQUIRED')
     ? args.locationGeohash
     : BAHRAIN_CENTER;
 
+  // ── contactId fallback: recover incidentId/geohash when LLM passes empty strings ──
+  // The agent sometimes passes incidentId:"" due to tool-call parameter binding issues.
+  // When this happens, use contactId to find the most recent active incident.
+  const contactId = args.contactId || args.nlx_context?.contactId || (event as any).Details?.ContactData?.ContactId || '';
+  if (!incidentId && contactId) {
+    console.warn('[locateAndFindNearestTruck] Empty incidentId — attempting recovery via contactId:', contactId);
+    try {
+      // Search for incident created with this contactId as initialContactId
+      const { QueryCommand: QC } = await import('@aws-sdk/lib-dynamodb');
+      const scanRes = await ddb.send(new QC({
+        TableName: TABLE_NAME,
+        IndexName: 'EntityStatusIndex',
+        KeyConditionExpression: 'entityType = :et AND #st = :st',
+        ExpressionAttributeNames: { '#st': 'status' },
+        ExpressionAttributeValues: { ':et': 'INCIDENT_METADATA', ':st': 'INTAKE' },
+        Limit: 10,
+      })).catch(() => ({ Items: [] as any[] }));
+      const match = (scanRes.Items ?? []).find(i => {
+        try {
+          const d = typeof i.data === 'string' ? JSON.parse(i.data) : i.data;
+          return d?.initialContactId === contactId;
+        } catch { return false; }
+      });
+      if (match) {
+        incidentId = (match.PK as string).replace('INC#', '');
+        const d = typeof match.data === 'string' ? JSON.parse(match.data) : match.data;
+        if (d?.locationGeohash && d.locationGeohash !== 'LOCATION_REQUIRED') {
+          locationGeohash = d.locationGeohash;
+        }
+        console.log('[locateAndFindNearestTruck] Recovered incidentId:', incidentId, 'geo:', locationGeohash);
+      }
+    } catch (e) {
+      console.warn('[locateAndFindNearestTruck] contactId recovery failed:', e);
+    }
+  }
+
   if (!incidentId) {
-    console.error('Missing incidentId. Received:', args);
+    console.error('Missing incidentId. Received:', JSON.stringify({ incidentId: args.incidentId, locationGeohash: args.locationGeohash, contactId }));
+    return { error: 'MISSING_INCIDENT_ID_OR_GEOHASH', truckId: null, estimatedArrivalMinutes: 0, truckType: null, driverPhone: null } as any;
+  }
+
+  if (false) { // replaced by above
     return {
       truckId: null,
       estimatedArrivalMinutes: 0,
