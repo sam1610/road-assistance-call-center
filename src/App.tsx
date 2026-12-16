@@ -221,8 +221,8 @@ function AuthenticatedApp() {
     const ttlSeconds = Math.floor(Date.now() / 1000) + 7200;
     const payload = JSON.stringify({ locationGeohash: geohashInput, updatedAt: new Date().toISOString() });
     // Write directly via AppSync mutation — bypasses model schema validation
-    const APPSYNC_URL = 'https://hbdlmgeh3jh4dl4zwjssq4msea.appsync-api.us-east-1.amazonaws.com/graphql';
-    const APPSYNC_KEY = 'da2-v4ke5urgtvfeber6osnzbyjiaq';
+    const APPSYNC_URL = 'https://z4afwy7ze5ec5pukk6gspx3wxi.appsync-api.us-east-1.amazonaws.com/graphql';
+    const APPSYNC_KEY = 'da2-fndv6yeaqjhejl4vmux6lttbwu';
     fetch(APPSYNC_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
@@ -446,8 +446,8 @@ function AuthenticatedApp() {
       }
     });
     // Enrich with CUSTOMER_PROFILE names
-    const APPSYNC_URL = 'https://hbdlmgeh3jh4dl4zwjssq4msea.appsync-api.us-east-1.amazonaws.com/graphql';
-    const APPSYNC_KEY = 'da2-v4ke5urgtvfeber6osnzbyjiaq';
+    const APPSYNC_URL = 'https://z4afwy7ze5ec5pukk6gspx3wxi.appsync-api.us-east-1.amazonaws.com/graphql';
+    const APPSYNC_KEY = 'da2-fndv6yeaqjhejl4vmux6lttbwu';
     const pks = Array.from(seen.keys()).map(p => `CUST#${p}`);
     // Fetch profiles for all these customers in parallel
     Promise.all(pks.map(pk =>
