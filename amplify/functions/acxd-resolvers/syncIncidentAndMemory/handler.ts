@@ -115,7 +115,9 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     // contact attributes are set on the chat contact, not the voice contact.
     // If we have a contactId but no customerIdentifier, use a temp identifier
     // so the agent at least has an incidentId to work with.
+    const isWebRTCChannel = channel === 'WEBRTC' || channel === 'WEBRTC_API';
     const tempId = contactId ? `WEBRTC_${contactId.slice(0, 8)}` : '';
+    // Treat WEBRTC_API same as WEBRTC for temp incident creation
     if (contactId && !customerIdentifier) {
       console.warn('[syncIncidentAndMemory] WebRTC voice call: no customerIdentifier, using temp ID', { contactId, tempId });
       const nowIso = new Date().toISOString();
@@ -456,7 +458,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
           ':ts':   nowIso,
           ':lang': safeLanguage,
           ...(safeIncidentType !== 'UNKNOWN' ? { ':it': safeIncidentType } : {}),
-          ...(channel ? { ':ch': channel === 'VOICE' ? 'VOICE' : channel === 'WEBRTC' ? 'WEBRTC' : 'CHAT' } : {}),
+          ...(channel ? { ':ch': channel === 'VOICE' ? 'VOICE' : (channel === 'WEBRTC' || channel === 'WEBRTC_API') ? 'WEBRTC' : 'CHAT' } : {}),
         },
       }));
       console.log(`[syncIncidentAndMemory] Updated existing incident ${incidentId} with geohash ${safeGeohash}`);
@@ -505,7 +507,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
             customerId:          customerIdentifier,
             customerPhone:       finalCustomerPhone,
             languagePreference:  safeLanguage,
-            channelType:         channel === 'VOICE' ? 'VOICE' : channel === 'WEBRTC' ? 'WEBRTC' : 'CHAT',
+            channelType:         channel === 'VOICE' ? 'VOICE' : (channel === 'WEBRTC' || channel === 'WEBRTC_API') ? 'WEBRTC' : 'CHAT',
             incidentPlate:       safePlateNumber,
             locationGeohash:     safeGeohash,
             initialContactId:    contactId,
