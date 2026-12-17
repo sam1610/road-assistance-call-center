@@ -5,6 +5,7 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import { ulid } from 'ulid';
 
@@ -68,6 +69,42 @@ function normalizePhone(phone: string | undefined): string | undefined {
   // Remove all non-digit characters for phone numbers (strips dashes, spaces, parens)
   const digits = phone.replace(/\D/g, '');
   return digits || undefined;
+}
+
+
+// ── Channel type resolver ─────────────────────────────────────────────────────
+function resolveChannelType(channel?: string): 'WEBRTC' | 'VOICE' | 'CHAT' {
+  if (channel === 'WEBRTC' || channel === 'WEBRTC_API') return 'WEBRTC';
+  if (channel === 'VOICE' || channel === 'INBOUND') return 'VOICE';
+  return 'CHAT';
+}
+
+// ── CONTACT# pointer for O(1) incidentId recovery in locateAndFindNearestTruck ─
+async function upsertContactIncidentPointer(
+  contactId: string | undefined,
+  incidentId: string,
+  locationGeohash: string,
+  channelType: string,
+  nowIso: string
+): Promise<void> {
+  if (!contactId || !incidentId) return;
+  try {
+    await ddb.send(new PutCommand({
+      TableName: TABLE_NAME,
+      Item: {
+        PK: `CONTACT#${contactId}`,
+        SK: 'INCIDENT',
+        entityType: 'CONTACT_INCIDENT_POINTER',
+        contactId,
+        incidentId,
+        locationGeohash,
+        channelType,
+        updatedAt: nowIso,
+      },
+    }));
+  } catch (e) {
+    console.warn('[syncIncidentAndMemory] Pointer upsert failed (non-critical):', e);
+  }
 }
 
 export const handler = async (event: any): Promise<IncidentMemoryContext> => {
@@ -151,6 +188,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
           }),
         },
       }));
+      await upsertContactIncidentPointer(contactId, iid, tempGeo, 'WEBRTC', nowIso);
       return {
         incidentId: iid, customerId: tempId, customerPhone: tempId,
         customerName: 'Guest', membershipTier: 'GUEST', defaultPlate: 'UNKNOWN',
@@ -238,7 +276,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   // WebRTC contacts do not carry widget contact attributes so locationGeohash
   // arrives empty. The React app writes the live GPS to CUST#<id>/SESSION.
   // Look it up here when safeGeohash is missing.
-  if ((safeGeohash === 'LOCATION_REQUIRED' || !safeGeohash) && customerIdentifier) {
+  if ((safeGeohash === 'LOCATION_REQUIRED' || safeGeohash === 'thev0z' || !safeGeohash) && customerIdentifier) {
     try {
       const sessionRes = await ddb.send(new GetCommand({
         TableName: TABLE_NAME,
@@ -436,7 +474,8 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   const existingPlate    = existingItem?.incidentPlate?.toString() || '';
   const existingStatus   = existingItem?.status?.toString() || '';
   const existingCreated  = existingItem?.createdAt?.toString() || existingItem?.recordCreatedAt?.toString() || '';
-  const plateMatches     = !existingPlate || existingPlate === safePlateNumber || safePlateNumber === 'UNKNOWN';
+  const resolvedChannelType = resolveChannelType(channel);
+  const plateMatches     = !existingPlate || existingPlate === 'UNKNOWN' || existingPlate === safePlateNumber || safePlateNumber === 'UNKNOWN';
   const isStillOpen      = !existingStatus || existingStatus === 'INTAKE' || existingStatus === '';
   // Reuse even if dispatched/resolved if it was created within the last 15 minutes (same call)
   const ageMs = existingCreated ? Date.now() - new Date(existingCreated).getTime() : Infinity;
@@ -445,23 +484,39 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   if (existingItem && plateMatches && (isStillOpen || isSameCallSession)) {
     incidentId = (existingItem.PK as string).replace('INC#', '');
     console.log(`[syncIncidentAndMemory] Recovered existing incident ${incidentId} (plate match: ${safePlateNumber})`);
-    // Update the existing incident with fresh data from this call (new location, type, description)
-    // This ensures locateAndFindNearestTruck gets the current locationGeohash, not a stale one.
-    if (safeGeohash && safeGeohash !== 'LOCATION_REQUIRED') {
-      const { UpdateCommand: UC } = await import('@aws-sdk/lib-dynamodb');
-      await ddb.send(new UC({
+    // Update the existing incident with all fresh data from this call
+    {
+      const updateParts = ['updatedAt = :ts', 'languagePreference = :lang', 'channelType = :ch'];
+      const exprValues: Record<string, any> = {
+        ':ts':   nowIso,
+        ':lang': safeLanguage,
+        ':ch':   resolvedChannelType,
+      };
+      if (safeGeohash && safeGeohash !== 'LOCATION_REQUIRED' && safeGeohash !== 'thev0z') {
+        updateParts.push('locationGeohash = :gh');
+        exprValues[':gh'] = safeGeohash;
+      } else if (existingItem.locationGeohash && existingItem.locationGeohash !== 'LOCATION_REQUIRED') {
+        safeGeohash = String(existingItem.locationGeohash);
+      }
+      if (safePlateNumber !== 'UNKNOWN') {
+        updateParts.push('incidentPlate = :pl');
+        exprValues[':pl'] = safePlateNumber;
+      }
+      if (safeIncidentType !== 'UNKNOWN') {
+        updateParts.push('incidentType = :it');
+        exprValues[':it'] = safeIncidentType;
+      }
+      if (safeDescription !== 'None provided') {
+        updateParts.push('incidentDescription = :desc');
+        exprValues[':desc'] = safeDescription;
+      }
+      await ddb.send(new UpdateCommand({
         TableName: TABLE_NAME,
         Key: { PK: `INC#${incidentId}`, SK: 'METADATA' },
-        UpdateExpression: `SET locationGeohash = :gh, updatedAt = :ts, languagePreference = :lang${safeIncidentType !== 'UNKNOWN' ? ', incidentType = :it' : ''}${channel ? ', channelType = :ch' : ''}`,
-        ExpressionAttributeValues: {
-          ':gh':   safeGeohash,
-          ':ts':   nowIso,
-          ':lang': safeLanguage,
-          ...(safeIncidentType !== 'UNKNOWN' ? { ':it': safeIncidentType } : {}),
-          ...(channel ? { ':ch': channel === 'VOICE' ? 'VOICE' : (channel === 'WEBRTC' || channel === 'WEBRTC_API') ? 'WEBRTC' : 'CHAT' } : {}),
-        },
+        UpdateExpression: `SET ${updateParts.join(', ')}`,
+        ExpressionAttributeValues: exprValues,
       }));
-      console.log(`[syncIncidentAndMemory] Updated existing incident ${incidentId} with geohash ${safeGeohash}`);
+      console.log(`[syncIncidentAndMemory] Updated existing incident ${incidentId} geohash=${safeGeohash}`);
     }
   } else {
     if (existingItem && !plateMatches) {
@@ -507,7 +562,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
             customerId:          customerIdentifier,
             customerPhone:       finalCustomerPhone,
             languagePreference:  safeLanguage,
-            channelType:         channel === 'VOICE' ? 'VOICE' : (channel === 'WEBRTC' || channel === 'WEBRTC_API') ? 'WEBRTC' : 'CHAT',
+            channelType:         resolvedChannelType,
             incidentPlate:       safePlateNumber,
             locationGeohash:     safeGeohash,
             initialContactId:    contactId,
@@ -605,6 +660,8 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
       if (cars.length > 0) resolvedDefaultPlate = cars[0];
     } catch {}
   }
+
+  await upsertContactIncidentPointer(contactId, incidentId, safeGeohash, resolvedChannelType, nowIso);
 
   return {
     incidentId,

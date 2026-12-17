@@ -57,34 +57,21 @@ export const handler: AppSyncResolverHandler<
   // When this happens, use contactId to find the most recent active incident.
   const contactId = args.contactId || args.nlx_context?.contactId || (event as any).Details?.ContactData?.ContactId || '';
   if (!incidentId && contactId) {
-    console.warn('[locateAndFindNearestTruck] Empty incidentId — attempting recovery via contactId:', contactId);
+    console.warn('[locateAndFindNearestTruck] Empty incidentId — O(1) recovery via CONTACT# pointer:', contactId);
     try {
-      // Search for incident created with this contactId as initialContactId
-      const { QueryCommand: QC } = await import('@aws-sdk/lib-dynamodb');
-      const scanRes = await ddb.send(new QC({
+      const ptr = await ddb.send(new GetCommand({
         TableName: TABLE_NAME,
-        IndexName: 'EntityStatusIndex',
-        KeyConditionExpression: 'entityType = :et AND #st = :st',
-        ExpressionAttributeNames: { '#st': 'status' },
-        ExpressionAttributeValues: { ':et': 'INCIDENT_METADATA', ':st': 'INTAKE' },
-        Limit: 10,
-      })).catch(() => ({ Items: [] as any[] }));
-      const match = (scanRes.Items ?? []).find(i => {
-        try {
-          const d = typeof i.data === 'string' ? JSON.parse(i.data) : i.data;
-          return d?.initialContactId === contactId;
-        } catch { return false; }
-      });
-      if (match) {
-        incidentId = (match.PK as string).replace('INC#', '');
-        const d = typeof match.data === 'string' ? JSON.parse(match.data) : match.data;
-        if (d?.locationGeohash && d.locationGeohash !== 'LOCATION_REQUIRED') {
-          locationGeohash = d.locationGeohash;
+        Key: { PK: `CONTACT#${contactId}`, SK: 'INCIDENT' },
+      }));
+      if (ptr.Item) {
+        incidentId = ptr.Item.incidentId as string || '';
+        if (ptr.Item.locationGeohash && ptr.Item.locationGeohash !== 'LOCATION_REQUIRED') {
+          locationGeohash = ptr.Item.locationGeohash as string;
         }
         console.log('[locateAndFindNearestTruck] Recovered incidentId:', incidentId, 'geo:', locationGeohash);
       }
     } catch (e) {
-      console.warn('[locateAndFindNearestTruck] contactId recovery failed:', e);
+      console.warn('[locateAndFindNearestTruck] CONTACT# pointer lookup failed:', e);
     }
   }
 
