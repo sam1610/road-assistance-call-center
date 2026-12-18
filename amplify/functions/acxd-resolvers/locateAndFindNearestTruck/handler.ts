@@ -11,77 +11,111 @@ const TABLE_NAME = process.env.ROAD_ASSIST_TABLE_NAME!;
 const ROUTE_CALCULATOR_NAME = process.env.ROUTE_CALCULATOR_NAME!;
 
 interface LocateAndFindNearestTruckArgs {
-  incidentId: string;
-  locationGeohash: string;
+  incidentId?: string;
+  locationGeohash?: string;
+  contactId?: string;
 }
 
 interface NearestTruckResult {
   truckId: string | null;
   estimatedArrivalMinutes: number;
   truckType: string | null;
+  driverName: string | null;
   driverPhone: string | null;
+  incidentId?: string;
+  error?: string;
+}
+
+function cleanArg(val: unknown): string {
+  if (typeof val !== 'string') return '';
+  const trimmed = val.trim();
+  if (!trimmed || trimmed.toLowerCase() === 'null' || trimmed.toLowerCase() === 'undefined') {
+    return '';
+  }
+  return trimmed;
 }
 
 export const handler: AppSyncResolverHandler<
   LocateAndFindNearestTruckArgs,
   NearestTruckResult
 > = async (event) => {
-  
   // --- START OF UNIVERSAL ADAPTER ---
   let args: any = {};
 
   if (event.arguments) {
-    // AppSync GraphQL invocation
     args = event.arguments;
   } else if ((event as any).Details?.Parameters) {
-    // Amazon Connect classic flow module invocation
     args = (event as any).Details.Parameters;
   } else if ((event as any).body) {
-    // Function URL POST with JSON body (Amazon Connect "External" type)
     const body = (event as any).body;
     args = typeof body === 'string' ? JSON.parse(body) : body;
   } else {
-    // Direct payload (e.g., from AWS Console Lambda Test tab)
     args = event;
   }
   // --- END OF UNIVERSAL ADAPTER ---
 
-  let { incidentId } = args;
   const BAHRAIN_CENTER = 'thev0z';
-  let locationGeohash: string = (args.locationGeohash && args.locationGeohash !== 'LOCATION_REQUIRED')
-    ? args.locationGeohash
-    : BAHRAIN_CENTER;
+  let incidentId = cleanArg(args.incidentId);
+  let rawGeo = cleanArg(args.locationGeohash);
+  const hasValidGeo = (g: string) =>
+    Boolean(g) && g !== 'LOCATION_REQUIRED' && g !== BAHRAIN_CENTER;
 
-  // ── contactId fallback: recover incidentId/geohash when LLM passes empty strings ──
-  // The agent sometimes passes incidentId:"" due to tool-call parameter binding issues.
-  // When this happens, use contactId to find the most recent active incident.
-  const contactId = args.contactId || args.nlx_context?.contactId || (event as any).Details?.ContactData?.ContactId || '';
-  if (!incidentId && contactId) {
-    console.warn('[locateAndFindNearestTruck] Empty incidentId — O(1) recovery via CONTACT# pointer:', contactId);
+  const contactId =
+    cleanArg(args.contactId) ||
+    cleanArg(args.nlx_context?.contactId) ||
+    cleanArg((event as any).Details?.ContactData?.ContactId);
+
+  // ── 1) O(1) recovery via CONTACT#<contactId> pointer when incidentId or GPS is missing ──
+  if ((!incidentId || !hasValidGeo(rawGeo)) && contactId) {
+    console.warn('[locateAndFindNearestTruck] Recovering via CONTACT pointer:', {
+      contactId,
+      incidentId,
+      rawGeo,
+    });
     try {
-      const ptr = await ddb.send(new GetCommand({
+      const ptrRes = await ddb.send(new GetCommand({
         TableName: TABLE_NAME,
         Key: { PK: `CONTACT#${contactId}`, SK: 'INCIDENT' },
       }));
-      if (ptr.Item) {
-        incidentId = ptr.Item.incidentId as string || '';
-        if (ptr.Item.locationGeohash && ptr.Item.locationGeohash !== 'LOCATION_REQUIRED') {
-          locationGeohash = ptr.Item.locationGeohash as string;
+      if (ptrRes.Item) {
+        if (!incidentId && ptrRes.Item.incidentId) {
+          incidentId = cleanArg(ptrRes.Item.incidentId);
         }
-        console.log('[locateAndFindNearestTruck] Recovered incidentId:', incidentId, 'geo:', locationGeohash);
+        if (!hasValidGeo(rawGeo) && hasValidGeo(cleanArg(ptrRes.Item.locationGeohash))) {
+          rawGeo = cleanArg(ptrRes.Item.locationGeohash);
+        }
+        console.log('[locateAndFindNearestTruck] Pointer recovered:', { incidentId, rawGeo });
       }
     } catch (e) {
-      console.warn('[locateAndFindNearestTruck] CONTACT# pointer lookup failed:', e);
+      console.warn('[locateAndFindNearestTruck] Pointer lookup failed:', e);
+    }
+  }
+
+  // ── 2) If incidentId is known but geohash is still missing/default, read INC#<id> directly ──
+  if (incidentId && !hasValidGeo(rawGeo)) {
+    try {
+      const incRes = await ddb.send(new GetCommand({
+        TableName: TABLE_NAME,
+        Key: { PK: `INC#${incidentId}`, SK: 'METADATA' },
+      }));
+      const storedGeo = cleanArg(incRes.Item?.locationGeohash);
+      if (hasValidGeo(storedGeo)) {
+        rawGeo = storedGeo;
+        console.log('[locateAndFindNearestTruck] Recovered geohash from INC metadata:', rawGeo);
+      }
+    } catch (e) {
+      console.warn('[locateAndFindNearestTruck] INC metadata geohash lookup failed:', e);
     }
   }
 
   if (!incidentId) {
-    console.error('Missing incidentId. Received:', JSON.stringify({ incidentId: args.incidentId, locationGeohash: args.locationGeohash, contactId }));
-    return { error: 'MISSING_INCIDENT_ID_OR_GEOHASH', truckId: null, estimatedArrivalMinutes: 0, truckType: null, driverPhone: null } as any;
-  }
-
-  if (false) { // replaced by above
+    console.error('Missing incidentId. Received:', JSON.stringify({
+      incidentId: args.incidentId,
+      locationGeohash: args.locationGeohash,
+      contactId,
+    }));
     return {
+      error: 'MISSING_INCIDENT_ID_OR_GEOHASH',
       truckId: null,
       estimatedArrivalMinutes: 0,
       truckType: null,
@@ -89,9 +123,12 @@ export const handler: AppSyncResolverHandler<
       driverPhone: null,
     };
   }
-  if (args.locationGeohash === 'LOCATION_REQUIRED' || !args.locationGeohash) {
-    console.warn('[locateAndFindNearestTruck] No customer location — using Bahrain center for proximity estimate.');
+
+  const locationGeohash = hasValidGeo(rawGeo) ? rawGeo : BAHRAIN_CENTER;
+  if (!hasValidGeo(rawGeo)) {
+    console.warn('[locateAndFindNearestTruck] No valid customer geohash — using Bahrain center fallback.');
   }
+
 
   // 1. Decode coordinates
   const decoded = ngeohash.decode(locationGeohash.slice(0, 6));
