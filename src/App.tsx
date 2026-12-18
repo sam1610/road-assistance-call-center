@@ -169,13 +169,14 @@ function AuthenticatedApp() {
       (p) => {
         setLat(p.coords.latitude);
         setLng(p.coords.longitude);
-        setGeohashInput(ngeohash.encode(p.coords.latitude, p.coords.longitude, 6));
+        setGeohashInput(ngeohash.encode(p.coords.latitude, p.coords.longitude, 7));
       },
       () => {
         setLat(26.2285);
         setLng(50.5860);
         setGeohashInput(ngeohash.encode(26.2285, 50.5860, 6));
-      }
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   };
 
@@ -218,6 +219,7 @@ function AuthenticatedApp() {
     if (geohashInput === lastWrittenGeoRef.current) return;
     lastWrittenGeoRef.current = geohashInput;
     const id = customerPhone.replace(/^\+/, '');
+    const phoneDigits = customerPhone.replace(/\D/g, '');
     const ttlSeconds = Math.floor(Date.now() / 1000) + 7200;
     const payload = JSON.stringify({ locationGeohash: geohashInput, updatedAt: new Date().toISOString() });
     // Write directly via AppSync mutation — bypasses model schema validation
@@ -234,7 +236,6 @@ function AuthenticatedApp() {
       }),
     }).then(r => r.json()).then(res => {
       if (res.errors) {
-        // Record exists — update it
         fetch(APPSYNC_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
@@ -244,6 +245,32 @@ function AuthenticatedApp() {
             }`,
             variables: { pk: `CUST#${id}`, sk: 'SESSION', data: payload, exp: ttlSeconds },
           }),
+        }).catch(() => {});
+      }
+      // Also write under phone-digits key so Lambda can find it via customerIdentifier
+      if (phoneDigits && phoneDigits !== id && phoneDigits.length >= 7) {
+        fetch(APPSYNC_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
+          body: JSON.stringify({
+            query: `mutation WritePhoneSession($pk:String!,$sk:String!,$data:String!,$exp:Int!){
+              createRoadAssistRecord(input:{PK:$pk,SK:$sk,entityType:"CUSTOMER_SESSION",status:"ACTIVE",data:$data,expiresAt:$exp}){PK}
+            }`,
+            variables: { pk: `CUST#${phoneDigits}`, sk: 'SESSION', data: payload, exp: ttlSeconds },
+          }),
+        }).then(r => r.json()).then(r2 => {
+          if (r2.errors) {
+            fetch(APPSYNC_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
+              body: JSON.stringify({
+                query: `mutation UpdPhoneSession($pk:String!,$sk:String!,$data:String!,$exp:Int!){
+                  updateRoadAssistRecord(input:{PK:$pk,SK:$sk,data:$data,expiresAt:$exp}){PK}
+                }`,
+                variables: { pk: `CUST#${phoneDigits}`, sk: 'SESSION', data: payload, exp: ttlSeconds },
+              }),
+            }).catch(() => {});
+          }
         }).catch(() => {});
       }
     }).catch(() => {});

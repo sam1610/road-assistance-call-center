@@ -110,6 +110,9 @@ async function upsertContactIncidentPointer(
 export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   // Log the event source for debugging
   const eventSource = event.arguments ? 'AppSync' : event.Details?.Parameters ? 'Connect' : event.body ? 'FunctionURL' : 'Unknown';
+  console.log('[syncIncidentAndMemory] Raw arg keys:', Object.keys(
+    event.arguments || event.Details?.Parameters || (event.body ? (typeof event.body === 'string' ? JSON.parse(event.body) : event.body) : event) || {}
+  ));
   console.log(`[syncIncidentAndMemory] Event source: ${eventSource}`, JSON.stringify({
     hasArguments: !!event.arguments,
     hasDetails: !!event.Details,
@@ -277,21 +280,34 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   // arrives empty. The React app writes the live GPS to CUST#<id>/SESSION.
   // Look it up here when safeGeohash is missing.
   if ((safeGeohash === 'LOCATION_REQUIRED' || safeGeohash === 'thev0z' || !safeGeohash) && customerIdentifier) {
-    try {
-      const sessionRes = await ddb.send(new GetCommand({
-        TableName: TABLE_NAME,
-        Key: { PK: `CUST#${customerIdentifier}`, SK: 'SESSION' },
-      }));
-      if (sessionRes.Item?.data) {
-        const sd = typeof sessionRes.Item.data === 'string'
-          ? JSON.parse(sessionRes.Item.data) : sessionRes.Item.data;
-        if (sd?.locationGeohash && sd.locationGeohash !== 'thev0z') {
-          safeGeohash = sd.locationGeohash;
-          console.log(`[syncIncidentAndMemory] GPS geohash from SESSION record: ${safeGeohash}`);
+    // Try multiple key variants: exact id, Bahrain prefix normalisation, and profile email
+    const sessionKeys: string[] = [customerIdentifier];
+    // If 8-digit Bahrain number, also try with 973 prefix
+    if (/^\d{8}$/.test(customerIdentifier)) sessionKeys.push(`973${customerIdentifier}`);
+    // If 11-digit starting with 973, also try without prefix
+    if (/^973\d{8}$/.test(customerIdentifier)) sessionKeys.push(customerIdentifier.slice(3));
+    // If email, also try phone digits from profile
+    if (customerIdentifier.includes('@') && resolvedPhone && resolvedPhone !== customerIdentifier) {
+      sessionKeys.push(resolvedPhone);
+    }
+    for (const key of sessionKeys) {
+      try {
+        const sessionRes = await ddb.send(new GetCommand({
+          TableName: TABLE_NAME,
+          Key: { PK: `CUST#${key}`, SK: 'SESSION' },
+        }));
+        if (sessionRes.Item?.data) {
+          const sd = typeof sessionRes.Item.data === 'string'
+            ? JSON.parse(sessionRes.Item.data) : sessionRes.Item.data;
+          if (sd?.locationGeohash && sd.locationGeohash !== 'thev0z' && sd.locationGeohash !== 'LOCATION_REQUIRED') {
+            safeGeohash = sd.locationGeohash;
+            console.log(`[syncIncidentAndMemory] GPS geohash from SESSION record (key=${key}): ${safeGeohash}`);
+            break;
+          }
         }
+      } catch (e) {
+        console.warn(`[syncIncidentAndMemory] SESSION lookup failed for key=${key}:`, e);
       }
-    } catch (e) {
-      console.warn('[syncIncidentAndMemory] SESSION geohash lookup failed:', e);
     }
   }
 
@@ -540,8 +556,10 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
           incidentDescription: safeDescription,       
           customerPhone:       finalCustomerPhone,
           languagePreference:  safeLanguage,
+          channelType:         resolvedChannelType,
           incidentPlate:       safePlateNumber,
           locationGeohash:     safeGeohash,
+          channelType:         resolvedChannelType,
           coveredByPolicy:     isCovered,
           dispatchFeeAmount:   dispatchFee,
           paymentStatus:       isCovered
