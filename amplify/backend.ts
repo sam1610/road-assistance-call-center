@@ -38,6 +38,8 @@ const backend = defineBackend({
 // ─── 1. DynamoDB Streams + TTL ────────────────────────────────────────────────
 // Find the Custom::AmplifyDynamoDBTable resource and configure it in-place.
 // We do NOT call Stack.of() on it or use cross-stack token references from it.
+
+
 function findAmplifyDynamoTable(
   scope: import('constructs').IConstruct
 ): CfnResource | undefined {
