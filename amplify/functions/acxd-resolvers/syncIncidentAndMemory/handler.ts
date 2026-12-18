@@ -116,7 +116,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     hasBody: !!event.body,
     detailsParams: event.Details?.Parameters ? Object.keys(event.Details.Parameters) : [],
   }));
-  const args = event.arguments || event.Details?.Parameters || (event.body ? (typeof event.body === 'string' ? JSON.parse(event.body) : event.body) : {});
+  const args = event.arguments || event.Details?.Parameters || (event.body ? (typeof event.body === 'string' ? JSON.parse(event.body) : event.body) : event) || {};
 
   // Extract args — support AppSync direct path, Connect form path, and widget FAB path
   const {
@@ -603,8 +603,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
         const tempIncident = tempQuery.Items?.[0];
         if (tempIncident) {
           const tempIncId = (tempIncident.PK as string).replace('INC#', '');
-          const { UpdateCommand: UC2 } = await import('@aws-sdk/lib-dynamodb');
-          await ddb.send(new UC2({
+          await ddb.send(new UpdateCommand({
             TableName: TABLE_NAME,
             Key: { PK: `INC#${tempIncId}`, SK: 'METADATA' },
             UpdateExpression: 'SET #status = :st, updatedAt = :ts, GSI1SK = :newsk',
