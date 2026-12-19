@@ -1485,45 +1485,50 @@ function AuthenticatedApp() {
                   />
                 </div>
 
-                {/* Backdrop */}
-                {isMissionsOpen && (
-                  <div
-                    onClick={() => setIsMissionsOpen(false)}
-                    style={{
-                      position: 'absolute', inset: 0, zIndex: 25,
-                      backgroundColor: 'rgba(0,0,0,0.5)',
-                      borderRadius: '10px',
-                    }}
-                  />
-                )}
 
-                {/* Slide-out left drawer */}
+
+              </div>
+
+            {/* ── Missions Drawer + Backdrop — portal so no overflow/stacking context issues ── */}
+            {createPortal(
+              <>
+                {/* Backdrop */}
+                <div
+                  onClick={() => setIsMissionsOpen(false)}
+                  style={{
+                    position: 'fixed', inset: 0, zIndex: 400,
+                    backgroundColor: 'rgba(0,0,0,0.5)',
+                    pointerEvents: isMissionsOpen ? 'all' : 'none',
+                    opacity: isMissionsOpen ? 1 : 0,
+                    transition: 'opacity 0.2s ease',
+                  }}
+                />
+                {/* Left drawer */}
                 <div style={{
-                  position: 'absolute', top: 0, left: 0, bottom: 0, zIndex: 30,
+                  position: 'fixed', top: 0, left: 0, bottom: 0, zIndex: 401,
                   width: '320px', maxWidth: '85vw',
                   backgroundColor: '#1e293b',
                   borderRight: '1px solid #334155',
-                  borderRadius: '10px 0 0 10px',
                   display: 'flex', flexDirection: 'column',
                   transform: isMissionsOpen ? 'translateX(0)' : 'translateX(-100%)',
                   transition: 'transform 0.2s ease',
-                  overflow: 'hidden',
+                  overflowY: 'auto',
+                  boxShadow: isMissionsOpen ? '4px 0 24px rgba(0,0,0,0.6)' : 'none',
                 }}>
                   {/* Drawer header */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderBottom: '1px solid #334155', flexShrink: 0 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '14px 16px', borderBottom: '1px solid #334155', flexShrink: 0 }}>
                     <span style={{ fontSize: '14px', fontWeight: 700, color: '#4ade80' }}>
                       📋 Missions <span style={{ color: '#64748b', fontWeight: 400, fontSize: '12px' }}>({driverMyMissions.length})</span>
                     </span>
                     <button
                       onClick={() => setIsMissionsOpen(false)}
-                      style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '18px', lineHeight: 1 }}
+                      style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '22px', lineHeight: 1, padding: '4px 8px' }}
                     >✕</button>
                   </div>
-
-                  {/* Mission cards list */}
+                  {/* Mission cards */}
                   <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
                     {driverMyMissions.length === 0 && (
-                      <p style={{ color: '#475569', fontSize: '13px', padding: '8px' }}>No missions assigned to {selectedDriverTruck}.</p>
+                      <p style={{ color: '#475569', fontSize: '13px', padding: '8px' }}>No missions for {selectedDriverTruck}.</p>
                     )}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       {driverMyMissions.map((row) => {
@@ -1540,12 +1545,11 @@ function AuthenticatedApp() {
                               borderRadius: '6px',
                               border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`,
                               backgroundColor: isSelected ? '#172554' : '#0f172a',
-                              cursor: 'pointer',
-                              userSelect: 'none',
+                              cursor: 'pointer', userSelect: 'none',
                               WebkitTapHighlightColor: 'rgba(59,130,246,0.3)',
                             }}
                           >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px', flexWrap: 'wrap' }}>
                               <code style={{ fontSize: '10px', color: '#475569', flexShrink: 0 }}>{row.incidentId.slice(-8)}</code>
                               <span style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, flexShrink: 0 }}>{row.customerIdentifier}</span>
                               <span style={{ fontSize: '11px', color: '#38bdf8', flexShrink: 0 }}>{row.carPlate}</span>
@@ -1562,12 +1566,10 @@ function AuthenticatedApp() {
                                 backgroundColor: (driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).bg,
                                 border: `1px solid ${(driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).color}`,
                                 borderRadius: '4px', padding: '2px 6px', whiteSpace: 'nowrap',
-                              }}>
-                                {row.incidentStatus}
-                              </span>
+                              }}>{row.incidentStatus}</span>
                             </div>
                             {row.llmChatSummary && row.llmChatSummary !== 'AI Agent triage in progress...' && (
-                              <div style={{ padding: '0 10px 6px', fontSize: '10px', color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              <div style={{ padding: '0 10px 8px', fontSize: '10px', color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {row.llmChatSummary.slice(0, 100)}{row.llmChatSummary.length > 100 ? '…' : ''}
                               </div>
                             )}
@@ -1577,8 +1579,9 @@ function AuthenticatedApp() {
                     </div>
                   </div>
                 </div>
-
-              </div>
+              </>,
+              document.body
+            )}
 
             {/* ── Mission Detail Modal ───────────────────────────────────────── */}
             {missionModalRow && createPortal(
