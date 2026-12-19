@@ -141,6 +141,7 @@ function AuthenticatedApp() {
   const [updatingMissionId, setUpdatingMissionId]       = useState<string | null>(null);
   const [missionModalRow, setMissionModalRow]           = useState<EnrichedIncidentRow | null>(null);
   const [driverMissionsLoading, setDriverMissionsLoading] = useState(false);
+  const [isMissionsOpen, setIsMissionsOpen] = useState(false);
   const [allIncidents, setAllIncidents] = useState<EnrichedIncidentRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [statusLog, setStatusLog] = useState<string[]>([
@@ -1108,64 +1109,116 @@ function AuthenticatedApp() {
               </p>
             </div>
 
-            {/* 3-Persona Role Switcher */}
+            {/* Compact segmented icon tab bar */}
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-              <button
-                onClick={() => setActivePersona('CUSTOMER')}
-                style={{
-                  backgroundColor:
-                    activePersona === 'CUSTOMER' ? '#2563eb' : '#1e293b',
-                  color: 'white',
-                  border: '1px solid #3b82f6',
-                  padding: '8px 14px',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                }}
-              >
-                🚗 1. Customer View
-              </button>
-              <button
-                onClick={() => setActivePersona('DRIVER')}
-                style={{
-                  backgroundColor:
-                    activePersona === 'DRIVER' ? '#16a34a' : '#1e293b',
-                  color: 'white',
-                  border: '1px solid #22c55e',
-                  padding: '8px 14px',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                }}
-              >
-                🚚 2. Truck Driver View ({driverFilteredIncidents.length})
-              </button>
-              <button
-                onClick={() => setActivePersona('ADMIN')}
-                style={{
-                  backgroundColor:
-                    activePersona === 'ADMIN' ? '#9333ea' : '#1e293b',
-                  color: 'white',
-                  border: '1px solid #a855f7',
-                  padding: '8px 14px',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontWeight: 600,
-                }}
-              >
-                🎧 3. Call Center Admin ({allIncidents.length})
-              </button>
+              <div style={{
+                display: 'flex',
+                backgroundColor: '#0f172a',
+                border: '1px solid #334155',
+                borderRadius: '8px',
+                overflow: 'hidden',
+              }}>
+                {/* Customer tab */}
+                <button
+                  onClick={() => setActivePersona('CUSTOMER')}
+                  title="Customer View"
+                  aria-label="Customer View"
+                  style={{
+                    backgroundColor: activePersona === 'CUSTOMER' ? '#2563eb' : 'transparent',
+                    color: activePersona === 'CUSTOMER' ? '#fff' : '#94a3b8',
+                    border: 'none',
+                    borderRight: '1px solid #1e293b',
+                    padding: '8px 14px',
+                    cursor: 'pointer',
+                    fontSize: '18px',
+                    lineHeight: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    transition: 'background 0.15s',
+                  }}
+                >
+                  🚗
+                </button>
+                {/* Driver tab */}
+                <button
+                  onClick={() => setActivePersona('DRIVER')}
+                  title="Truck Driver View"
+                  aria-label="Truck Driver View"
+                  style={{
+                    backgroundColor: activePersona === 'DRIVER' ? '#16a34a' : 'transparent',
+                    color: activePersona === 'DRIVER' ? '#fff' : '#94a3b8',
+                    border: 'none',
+                    borderRight: '1px solid #1e293b',
+                    padding: '8px 14px',
+                    cursor: 'pointer',
+                    fontSize: '18px',
+                    lineHeight: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    transition: 'background 0.15s',
+                    position: 'relative',
+                  }}
+                >
+                  🚚
+                  {driverFilteredIncidents.length > 0 && (
+                    <span style={{
+                      position: 'absolute', top: '4px', right: '4px',
+                      backgroundColor: '#fbbf24', color: '#0f172a',
+                      fontSize: '9px', fontWeight: 800,
+                      borderRadius: '99px', padding: '0px 4px',
+                      lineHeight: '14px', minWidth: '14px', textAlign: 'center',
+                    }}>{driverFilteredIncidents.length}</span>
+                  )}
+                </button>
+                {/* Admin tab */}
+                <button
+                  onClick={() => setActivePersona('ADMIN')}
+                  title="Call Center Admin"
+                  aria-label="Call Center Admin"
+                  style={{
+                    backgroundColor: activePersona === 'ADMIN' ? '#9333ea' : 'transparent',
+                    color: activePersona === 'ADMIN' ? '#fff' : '#94a3b8',
+                    border: 'none',
+                    padding: '8px 14px',
+                    cursor: 'pointer',
+                    fontSize: '18px',
+                    lineHeight: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    transition: 'background 0.15s',
+                    position: 'relative',
+                  }}
+                >
+                  🎧
+                  {allIncidents.length > 0 && (
+                    <span style={{
+                      position: 'absolute', top: '4px', right: '4px',
+                      backgroundColor: '#a855f7', color: '#fff',
+                      fontSize: '9px', fontWeight: 800,
+                      borderRadius: '99px', padding: '0px 4px',
+                      lineHeight: '14px', minWidth: '14px', textAlign: 'center',
+                    }}>{allIncidents.length}</span>
+                  )}
+                </button>
+              </div>
 
               <button
                 onClick={signOut}
+                title="Sign Out"
+                aria-label="Sign Out"
                 style={{
                   backgroundColor: '#ef4444',
                   color: 'white',
                   border: 'none',
-                  padding: '8px 14px',
-                  borderRadius: '6px',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
                   cursor: 'pointer',
-                  fontWeight: 600,
+                  fontWeight: 700,
+                  fontSize: '13px',
+                  whiteSpace: 'nowrap',
                 }}
               >
                 Sign Out
@@ -1366,105 +1419,148 @@ function AuthenticatedApp() {
                 </div>
               </div>
 
-              {/* ── Mission list + Map — CSS Grid, two independent columns, zero overlap ── */}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: '340px 1fr',
-                gap: '16px',
-                alignItems: 'start',
-              }}>
+              {/* ── Full-screen Map + Slide-out Missions Drawer ── */}
+              <div style={{ position: 'relative' }}>
 
-                {/* LEFT — Mission Cards */}
-                <div style={{
-                  backgroundColor: '#1e293b',
-                  borderRadius: '10px',
-                  border: '1px solid #334155',
-                  padding: '14px',
-                  minWidth: 0,
-                  overflow: 'hidden',
-                }}>
-                  <div style={{ fontSize: '14px', fontWeight: 700, color: '#4ade80', marginBottom: '10px' }}>
-                    📋 Dispatched Missions <span style={{ color: '#64748b', fontWeight: 400, fontSize: '12px' }}>({driverMyMissions.length})</span>
-                  </div>
-                  {driverMyMissions.length === 0 && (
-                    <p style={{ color: '#475569', fontSize: '13px' }}>No missions assigned to {selectedDriverTruck}.</p>
+                {/* Missions toggle button — floating top-left over the map */}
+                <button
+                  onClick={() => setIsMissionsOpen(true)}
+                  style={{
+                    position: 'absolute', top: '10px', left: '10px', zIndex: 20,
+                    backgroundColor: '#1e293b', color: '#4ade80',
+                    border: '1px solid #334155', borderRadius: '8px',
+                    padding: '7px 12px', cursor: 'pointer',
+                    fontWeight: 700, fontSize: '13px',
+                    display: 'flex', alignItems: 'center', gap: '6px',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
+                  }}
+                >
+                  📋 Missions
+                  {driverMyMissions.length > 0 && (
+                    <span style={{
+                      backgroundColor: '#fbbf24', color: '#0f172a',
+                      fontSize: '10px', fontWeight: 800,
+                      borderRadius: '99px', padding: '1px 6px',
+                    }}>{driverMyMissions.length}</span>
                   )}
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '480px', overflowY: 'auto', paddingRight: '4px' }}>
-                    {driverMyMissions.map((row) => {
-                      const isSelected = (selectedMissionId ?? driverMyMissions[0]?.incidentId) === row.incidentId;
-                      return (
-                        <div
-                          key={row.incidentId}
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => { setSelectedMissionId(row.incidentId); setMissionModalRow(row); }}
-                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setSelectedMissionId(row.incidentId); setMissionModalRow(row); } }}
-                          onTouchEnd={(e) => { e.preventDefault(); setSelectedMissionId(row.incidentId); setMissionModalRow(row); }}
-                          style={{
-                            borderRadius: '6px',
-                            border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`,
-                            backgroundColor: isSelected ? '#172554' : '#0f172a',
-                            cursor: 'pointer',
-                            userSelect: 'none',
-                            WebkitTapHighlightColor: 'rgba(59,130,246,0.3)',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', flexWrap: 'wrap' }}>
-                            <code style={{ fontSize: '10px', color: '#475569', flexShrink: 0 }}>{row.incidentId.slice(-8)}</code>
-                            <span style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, flexShrink: 0 }}>{row.customerIdentifier}</span>
-                            <span style={{ fontSize: '11px', color: '#38bdf8', flexShrink: 0 }}>{row.carPlate}</span>
-                            <span style={{ fontSize: '11px', color: '#94a3b8', flexShrink: 0 }}>
-                              {({
-                                FLAT_TIRE: 'Flat Tire', DEAD_BATTERY: 'Dead Battery',
-                                ENGINE_OVERHEAT: 'Engine Problem', LOCKED_OUT: 'Lock-out',
-                                ACCIDENT: 'Accident', TOW_NEEDED: 'Tow', OTHER: 'Other',
-                              } as Record<string,string>)[row.incidentType] ?? row.incidentType?.replace(/_/g, ' ')}
-                            </span>
-                            <span style={{
-                              flexShrink: 0, fontSize: '10px', fontWeight: 700,
-                              color: (driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).color,
-                              backgroundColor: (driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).bg,
-                              border: `1px solid ${(driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).color}`,
-                              borderRadius: '4px', padding: '2px 6px', whiteSpace: 'nowrap',
-                            }}>
-                              {row.incidentStatus}
-                            </span>
-                          </div>
-                          {row.llmChatSummary && row.llmChatSummary !== 'AI Agent triage in progress...' && (
-                            <div style={{ padding: '0 10px 6px', fontSize: '10px', color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {row.llmChatSummary.slice(0, 100)}{row.llmChatSummary.length > 100 ? '…' : ''}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
+                </button>
+
+                {/* Mission info bar — below toggle button */}
+                <div style={{
+                  position: 'absolute', top: '10px', left: '135px', right: '10px', zIndex: 15,
+                  backgroundColor: 'rgba(15,23,42,0.85)',
+                  borderRadius: '8px', padding: '6px 12px',
+                  fontSize: '12px', color: '#94a3b8',
+                  backdropFilter: 'blur(4px)',
+                }}>
+                  {driverActiveMission
+                    ? <>📍 <strong style={{ color: '#f8fafc' }}>{driverActiveMission.customerIdentifier}</strong>&nbsp;|&nbsp;<strong style={{ color: '#38bdf8' }}>{driverActiveMission.carPlate}</strong>&nbsp;|&nbsp;ETA <strong style={{ color: '#fbbf24' }}>{driverActiveMission.estimatedArrivalMinutes} min</strong></>
+                    : <span>Tap Missions to select a customer</span>
+                  }
                 </div>
 
-                {/* RIGHT — Map, fully independent block */}
+                {/* Full-width Map */}
+                <div style={{ width: '100%', height: '520px', borderRadius: '10px', overflow: 'hidden', border: '1px solid #334155' }}>
+                  <TruckMap
+                    customerLat={driverMissionLat}
+                    customerLng={driverMissionLng}
+                    customerIncidentId={driverActiveMission?.incidentId}
+                    customerLabel={driverActiveMission ? `${driverActiveMission.carPlate} · ${driverActiveMission.customerIdentifier}` : undefined}
+                    onLocate={() => {}}
+                    disableGpsWatch
+                  />
+                </div>
+
+                {/* Backdrop */}
+                {isMissionsOpen && (
+                  <div
+                    onClick={() => setIsMissionsOpen(false)}
+                    style={{
+                      position: 'absolute', inset: 0, zIndex: 25,
+                      backgroundColor: 'rgba(0,0,0,0.5)',
+                      borderRadius: '10px',
+                    }}
+                  />
+                )}
+
+                {/* Slide-out left drawer */}
                 <div style={{
+                  position: 'absolute', top: 0, left: 0, bottom: 0, zIndex: 30,
+                  width: '320px', maxWidth: '85vw',
                   backgroundColor: '#1e293b',
-                  borderRadius: '10px',
-                  border: '1px solid #334155',
-                  padding: '14px',
-                  minWidth: 0,
+                  borderRight: '1px solid #334155',
+                  borderRadius: '10px 0 0 10px',
+                  display: 'flex', flexDirection: 'column',
+                  transform: isMissionsOpen ? 'translateX(0)' : 'translateX(-100%)',
+                  transition: 'transform 0.2s ease',
                   overflow: 'hidden',
                 }}>
-                  <div style={{ fontSize: '13px', color: '#94a3b8', marginBottom: '8px', minHeight: '20px' }}>
-                    {driverActiveMission
-                      ? <>📍 <strong style={{ color: '#f8fafc' }}>{driverActiveMission.customerIdentifier}</strong>&nbsp;|&nbsp;Plate: <strong style={{ color: '#38bdf8' }}>{driverActiveMission.carPlate}</strong>&nbsp;|&nbsp;ETA <strong style={{ color: '#fbbf24' }}>{driverActiveMission.estimatedArrivalMinutes} min</strong></>
-                      : <span style={{ color: '#475569' }}>Click a mission to plot the customer on the map</span>
-                    }
+                  {/* Drawer header */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 14px', borderBottom: '1px solid #334155', flexShrink: 0 }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: '#4ade80' }}>
+                      📋 Missions <span style={{ color: '#64748b', fontWeight: 400, fontSize: '12px' }}>({driverMyMissions.length})</span>
+                    </span>
+                    <button
+                      onClick={() => setIsMissionsOpen(false)}
+                      style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: '18px', lineHeight: 1 }}
+                    >✕</button>
                   </div>
-                  <div style={{ width: '100%', height: '480px' }}>
-                    <TruckMap
-                      customerLat={driverMissionLat}
-                      customerLng={driverMissionLng}
-                      customerIncidentId={driverActiveMission?.incidentId}
-                      customerLabel={driverActiveMission ? `${driverActiveMission.carPlate} · ${driverActiveMission.customerIdentifier}` : undefined}
-                      onLocate={() => {}}
-                      disableGpsWatch
-                    />
+
+                  {/* Mission cards list */}
+                  <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
+                    {driverMyMissions.length === 0 && (
+                      <p style={{ color: '#475569', fontSize: '13px', padding: '8px' }}>No missions assigned to {selectedDriverTruck}.</p>
+                    )}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                      {driverMyMissions.map((row) => {
+                        const isSelected = (selectedMissionId ?? driverMyMissions[0]?.incidentId) === row.incidentId;
+                        return (
+                          <div
+                            key={row.incidentId}
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => { setSelectedMissionId(row.incidentId); setMissionModalRow(row); setIsMissionsOpen(false); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { setSelectedMissionId(row.incidentId); setMissionModalRow(row); setIsMissionsOpen(false); } }}
+                            onTouchEnd={(e) => { e.preventDefault(); setSelectedMissionId(row.incidentId); setMissionModalRow(row); setIsMissionsOpen(false); }}
+                            style={{
+                              borderRadius: '6px',
+                              border: `1px solid ${isSelected ? '#3b82f6' : '#334155'}`,
+                              backgroundColor: isSelected ? '#172554' : '#0f172a',
+                              cursor: 'pointer',
+                              userSelect: 'none',
+                              WebkitTapHighlightColor: 'rgba(59,130,246,0.3)',
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '7px 10px', flexWrap: 'wrap' }}>
+                              <code style={{ fontSize: '10px', color: '#475569', flexShrink: 0 }}>{row.incidentId.slice(-8)}</code>
+                              <span style={{ fontSize: '11px', color: '#f8fafc', fontWeight: 600, flexShrink: 0 }}>{row.customerIdentifier}</span>
+                              <span style={{ fontSize: '11px', color: '#38bdf8', flexShrink: 0 }}>{row.carPlate}</span>
+                              <span style={{ fontSize: '11px', color: '#94a3b8', flexShrink: 0 }}>
+                                {({
+                                  FLAT_TIRE: 'Flat Tire', DEAD_BATTERY: 'Dead Battery',
+                                  ENGINE_OVERHEAT: 'Engine Problem', LOCKED_OUT: 'Lock-out',
+                                  ACCIDENT: 'Accident', TOW_NEEDED: 'Tow', OTHER: 'Other',
+                                } as Record<string,string>)[row.incidentType] ?? row.incidentType?.replace(/_/g, ' ')}
+                              </span>
+                              <span style={{
+                                flexShrink: 0, fontSize: '10px', fontWeight: 700,
+                                color: (driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).color,
+                                backgroundColor: (driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).bg,
+                                border: `1px solid ${(driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).color}`,
+                                borderRadius: '4px', padding: '2px 6px', whiteSpace: 'nowrap',
+                              }}>
+                                {row.incidentStatus}
+                              </span>
+                            </div>
+                            {row.llmChatSummary && row.llmChatSummary !== 'AI Agent triage in progress...' && (
+                              <div style={{ padding: '0 10px 6px', fontSize: '10px', color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {row.llmChatSummary.slice(0, 100)}{row.llmChatSummary.length > 100 ? '…' : ''}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
 
