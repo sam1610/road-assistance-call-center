@@ -273,20 +273,17 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     }
   }
   const safeIncidentType = rawIncidentType;
-  let safeGeohash = normaliseString(locationGeohash, 'LOCATION_REQUIRED');
+   let safeGeohash = normaliseString(locationGeohash, 'LOCATION_REQUIRED');
+
+  // Normalize phone number from contact attributes or fallback to customerIdentifier
+  const normalizedPhone = normalizePhone(voicePhoneNumber || rawCustomerPhone);
+  const resolvedPhone = normalizedPhone || customerIdentifier;
 
   // ── SESSION geohash fallback for WebRTC voice calls ───────────────────────
-  // WebRTC contacts do not carry widget contact attributes so locationGeohash
-  // arrives empty. The React app writes the live GPS to CUST#<id>/SESSION.
-  // Look it up here when safeGeohash is missing.
   if ((safeGeohash === 'LOCATION_REQUIRED' || safeGeohash === 'thev0z' || !safeGeohash) && customerIdentifier) {
-    // Try multiple key variants: exact id, Bahrain prefix normalisation, and profile email
     const sessionKeys: string[] = [customerIdentifier];
-    // If 8-digit Bahrain number, also try with 973 prefix
     if (/^\d{8}$/.test(customerIdentifier)) sessionKeys.push(`973${customerIdentifier}`);
-    // If 11-digit starting with 973, also try without prefix
     if (/^973\d{8}$/.test(customerIdentifier)) sessionKeys.push(customerIdentifier.slice(3));
-    // If email, also try phone digits from profile
     if (customerIdentifier.includes('@') && resolvedPhone && resolvedPhone !== customerIdentifier) {
       sessionKeys.push(resolvedPhone);
     }
@@ -324,9 +321,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
                     ARABIC_REGEX.test(String(args.languagePreference || ''));
   const safeLanguage = hasArabic ? 'ar' : normaliseString(languagePreference, 'en');
 
-  // Normalize phone number from contact attributes or fallback to customerIdentifier
-  const normalizedPhone = normalizePhone(voicePhoneNumber || rawCustomerPhone);
-  const resolvedPhone = normalizedPhone || customerIdentifier;
+
 
   console.log('[syncIncidentAndMemory] Normalised args:', {
     customerIdentifier,
@@ -559,7 +554,6 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
           channelType:         resolvedChannelType,
           incidentPlate:       safePlateNumber,
           locationGeohash:     safeGeohash,
-          channelType:         resolvedChannelType,
           coveredByPolicy:     isCovered,
           dispatchFeeAmount:   dispatchFee,
           paymentStatus:       isCovered
