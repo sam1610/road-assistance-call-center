@@ -941,15 +941,20 @@ function AuthenticatedApp() {
         };
       });
 
-      // Sort: active missions (DISPATCHED/ON_PROGRESS) first, then by date newest first
-      const statusPriority: Record<string,number> = { 'DISPATCHED':3, 'EN_ROUTE':3, 'ARRIVED_1_5KM':2, 'ON_PROGRESS':2, 'INTAKE':1, 'COMPLETED':0, 'RESOLVED':0, 'DONE':0 };
-      items.sort((a, b) => {
-        const pa = statusPriority[a.incidentStatus] ?? 1;
-        const pb = statusPriority[b.incidentStatus] ?? 1;
-        if (pb !== pa) return pb - pa;
-        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
-      });
-      setDriverMissions(items);
+      // Sort strictly by most recent timestamp (newest first), exclude SUPERSEDED
+      const getMissionTs = (m: EnrichedIncidentRow): number => {
+        const raw = m.updatedAt || m.updatedAt;
+        const ts = raw ? Date.parse(raw) : 0;
+        return Number.isNaN(ts) ? 0 : ts;
+      };
+      const sortedItems = items
+        .filter(m => m.incidentStatus !== 'SUPERSEDED')
+        .sort((a, b) => getMissionTs(b) - getMissionTs(a));
+      setDriverMissions(sortedItems);
+      // Auto-select the newest mission when switching trucks
+      if (sortedItems.length > 0) {
+        setSelectedMissionId(prev => prev && sortedItems.some(m => m.incidentId === prev) ? prev : sortedItems[0].incidentId);
+      }
       // Trigger map repaint if any mission is dispatched
       if (items.some(i => i.incidentStatus === 'DISPATCHED' || i.incidentStatus === 'EN_ROUTE')) {
         setMapRefreshKey(k => k + 1);
@@ -1567,6 +1572,13 @@ function AuthenticatedApp() {
                                 border: `1px solid ${(driverStatusMeta[row.incidentStatus] ?? driverStatusMeta['DISPATCHED']).color}`,
                                 borderRadius: '4px', padding: '2px 6px', whiteSpace: 'nowrap',
                               }}>{row.incidentStatus}</span>
+                            </div>
+                            {/* Compact timestamp */}
+                            <div style={{ padding: '0 10px 4px', fontSize: '9px', color: '#475569', textAlign: 'right' }}>
+                              {row.updatedAt ? (() => {
+                                const d = new Date(row.updatedAt);
+                                return `${d.getDate().toString().padStart(2,'0')}/${(d.getMonth()+1).toString().padStart(2,'0')} ${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
+                              })() : ''}
                             </div>
                             {row.llmChatSummary && row.llmChatSummary !== 'AI Agent triage in progress...' && (
                               <div style={{ padding: '0 10px 8px', fontSize: '10px', color: '#475569', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
