@@ -1422,32 +1422,37 @@ function AuthenticatedApp() {
               {/* ── Full-screen Map + Slide-out Missions Drawer ── */}
               <div style={{ position: 'relative' }}>
 
-                {/* Missions toggle button — floating top-left over the map */}
+                {/* Hamburger button — top-right corner */}
                 <button
-                  onClick={() => setIsMissionsOpen(true)}
+                  onClick={() => setIsMissionsOpen(o => !o)}
+                  aria-label="Toggle missions list"
+                  title="Missions"
                   style={{
-                    position: 'absolute', top: '10px', left: '10px', zIndex: 20,
-                    backgroundColor: '#1e293b', color: '#4ade80',
+                    position: 'absolute', top: '10px', right: '10px', zIndex: 20,
+                    backgroundColor: '#1e293b',
                     border: '1px solid #334155', borderRadius: '8px',
-                    padding: '7px 12px', cursor: 'pointer',
-                    fontWeight: 700, fontSize: '13px',
-                    display: 'flex', alignItems: 'center', gap: '6px',
+                    padding: '8px 10px', cursor: 'pointer',
+                    display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.5)',
                   }}
                 >
-                  📋 Missions
+                  {/* Hamburger lines */}
+                  {[0,1,2].map(i => (
+                    <span key={i} style={{ display: 'block', width: '20px', height: '2px', backgroundColor: '#4ade80', borderRadius: '2px' }} />
+                  ))}
                   {driverMyMissions.length > 0 && (
                     <span style={{
+                      position: 'absolute', top: '2px', right: '2px',
                       backgroundColor: '#fbbf24', color: '#0f172a',
-                      fontSize: '10px', fontWeight: 800,
-                      borderRadius: '99px', padding: '1px 6px',
+                      fontSize: '9px', fontWeight: 800,
+                      borderRadius: '99px', padding: '0px 4px', lineHeight: '14px',
                     }}>{driverMyMissions.length}</span>
                   )}
                 </button>
 
                 {/* Mission info bar — below toggle button */}
                 <div style={{
-                  position: 'absolute', top: '10px', left: '135px', right: '10px', zIndex: 15,
+                  position: 'absolute', top: '10px', left: '10px', right: '55px', zIndex: 15,
                   backgroundColor: 'rgba(15,23,42,0.85)',
                   borderRadius: '8px', padding: '6px 12px',
                   fontSize: '12px', color: '#94a3b8',
@@ -1483,15 +1488,15 @@ function AuthenticatedApp() {
                   />
                 )}
 
-                {/* Slide-out left drawer */}
+                {/* Slide-out right drawer */}
                 <div style={{
-                  position: 'absolute', top: 0, left: 0, bottom: 0, zIndex: 30,
+                  position: 'absolute', top: 0, right: 0, bottom: 0, zIndex: 30,
                   width: '320px', maxWidth: '85vw',
                   backgroundColor: '#1e293b',
-                  borderRight: '1px solid #334155',
-                  borderRadius: '10px 0 0 10px',
+                  borderLeft: '1px solid #334155',
+                  borderRadius: '0 10px 10px 0',
                   display: 'flex', flexDirection: 'column',
-                  transform: isMissionsOpen ? 'translateX(0)' : 'translateX(-100%)',
+                  transform: isMissionsOpen ? 'translateX(0)' : 'translateX(100%)',
                   transition: 'transform 0.2s ease',
                   overflow: 'hidden',
                 }}>
