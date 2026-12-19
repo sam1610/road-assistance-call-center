@@ -162,19 +162,19 @@ function AuthenticatedApp() {
     if (!navigator.geolocation) {
       setLat(26.2285);
       setLng(50.5860);
-      setGeohashInput(ngeohash.encode(26.2285, 50.5860, 6));
+      setGeohashInput(ngeohash.encode(26.2285, 50.5860, 8));
       return;
     }
     navigator.geolocation.getCurrentPosition(
       (p) => {
         setLat(p.coords.latitude);
         setLng(p.coords.longitude);
-        setGeohashInput(ngeohash.encode(p.coords.latitude, p.coords.longitude, 7));
+        setGeohashInput(ngeohash.encode(p.coords.latitude, p.coords.longitude, 8));
       },
       () => {
         setLat(26.2285);
         setLng(50.5860);
-        setGeohashInput(ngeohash.encode(26.2285, 50.5860, 6));
+        setGeohashInput(ngeohash.encode(26.2285, 50.5860, 8));
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
@@ -1281,7 +1281,7 @@ const renderSentimentBadge = (label: string, score: number) => {
                   onLocate={(newLat, newLng) => {
                     setLat(newLat);
                     setLng(newLng);
-                    const gh = ngeohash.encode(newLat, newLng, 6);
+                    const gh = ngeohash.encode(newLat, newLng, 8);
                     setGeohashInput(gh);
                     // Sync immediately to window slot so the Connect widget
                     // FAB always reads the live GPS geohash at click-time.

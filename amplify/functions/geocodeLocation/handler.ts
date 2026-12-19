@@ -41,7 +41,7 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     const lat = parseFloat(coordMatch[1]);
     const lng = parseFloat(coordMatch[2]);
     if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-      const geohash = Geohash.encode(lat, lng, 6);
+      const geohash = Geohash.encode(lat, lng, 8);
       console.log(`Direct coordinates detected: ${lat}, ${lng} -> ${geohash}`);
       return { latitude: lat, longitude: lng, geohash, address: `${lat}, ${lng}`, confidence: 1.0 };
     }
@@ -96,7 +96,7 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
     }
 
     const [longitude, latitude] = point;
-    const geohash = Geohash.encode(latitude, longitude, 6);
+    const geohash = Geohash.encode(latitude, longitude, 8);
     const formattedAddress = result.Title || result.Address?.Label || address;
 
     // Confidence: POI match = high, address match = medium
@@ -123,7 +123,7 @@ export const handler: Schema['geocodeLocation']['functionHandler'] = async (even
         const lm = landmarkRes.ResultItems?.[0];
         if (lm?.Position && lm.Position.length >= 2) {
           const [lmLng, lmLat] = lm.Position;
-          const lmGeohash = Geohash.encode(lmLat, lmLng, 6);
+          const lmGeohash = Geohash.encode(lmLat, lmLng, 8);
           const lmAddress = lm.Title || lm.Address?.Label || nearbyLandmark;
           console.log(`Landmark refinement: ${lmAddress} -> ${lmGeohash}`);
           return { latitude: lmLat, longitude: lmLng, geohash: lmGeohash, address: lmAddress, confidence: 0.88 };
@@ -179,7 +179,7 @@ async function geocodeWithOSM(address: string) {
 
   if (data && Array.isArray(data) && data.length > 0) {
     const { lat, lon, display_name, importance } = data[0];
-    const geohash = Geohash.encode(parseFloat(lat), parseFloat(lon), 6);
+    const geohash = Geohash.encode(parseFloat(lat), parseFloat(lon), 8);
 
     return {
       latitude: parseFloat(lat),
