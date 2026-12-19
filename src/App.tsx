@@ -30,6 +30,7 @@ const RECORD_SELECTION_SET = [
   'GSI3PK', 'GSI3SK', 'GSI1PK',
   'coveredByPolicy', 'dispatchFeeAmount', 'paymentStatus',
   'updatedAt', 'createdAt',
+  'locationGeohash', 'channelType',
 ] as const;
 
 type PersonaTab = 'CUSTOMER' | 'DRIVER' | 'ADMIN';
@@ -121,12 +122,10 @@ function AuthenticatedApp() {
 
   // ─── Customer Persona State ────────────────────────────────────────────────
   const [customerPhone, setCustomerPhone] = useState('');
-  const [carPlate, setCarPlate] = useState('BHR-1001');
-  const [incidentType, setIncidentType] = useState('FLAT_TIRE');
+  const [carPlate, setCarPlate] = useState('');
+  const [incidentType, setIncidentType] = useState('');
   const [geohashInput, setGeohashInput] = useState('thev0z');
-  const [incidentDescription, setIncidentDescription] = useState(
-    'My front-left tire blew out on Shaikh Khalifa Bin Salman Highway near Manama. I am parked safely on the right shoulder.'
-  );
+  const [incidentDescription, setIncidentDescription] = useState('');
   const [activeIncident, setActiveIncident] = useState<EnrichedIncidentRow | null>(null);
   // POC: selected customer phone for switching context
   const [selectedCustomer, setSelectedCustomer] = useState<string>('');
@@ -356,9 +355,9 @@ function AuthenticatedApp() {
             parsedData.incidentPlate ||
             parsedData.carPlate ||
             (item.agentCoreActorIdVehicle || '').replace('VEH#', '') ||
-            'BHR-1001',
+            'UNKNOWN',
           incidentType: (() => {
-            const raw = (item.incidentType as string) || parsedData.incidentType || 'FLAT_TIRE';
+            const raw = (item.incidentType as string) || parsedData.incidentType || 'UNKNOWN';
             // Normalize legacy human-readable values to enum
             const MAP: Record<string,string> = {
               'flat tyre': 'FLAT_TIRE', 'flat tire': 'FLAT_TIRE',
@@ -371,10 +370,10 @@ function AuthenticatedApp() {
           locationGeohash:
             (item.locationGeohash as string) ||
             parsedData.locationGeohash ||
-            'thev0z',
+            '',  // empty string — UI should show '—' not 'thev0z'
           assignedTruckId: resolvedTruck,
           candidateTruckId: parsedData.candidateTruckId || '',
-          estimatedArrivalMinutes: parsedData.estimatedArrivalMinutes ?? 4,
+          estimatedArrivalMinutes: parsedData.estimatedArrivalMinutes ?? 0,
           incidentStatus: resolvedStatus,
           geofenceStatus: parsedData.geofenceStatus || 'PENDING',
           llmChatSummary:
@@ -382,12 +381,14 @@ function AuthenticatedApp() {
             parsedData.llmChatSummary ||
             'AI Agent triage in progress...',
           sentimentLabel:
-            (item.sentimentLabel as any) || parsedData.sentimentLabel || 'NEUTRAL',
-          sentimentScore: item.sentimentScore ?? parsedData.sentimentScore ?? 0.78,
+            (item.sentimentLabel as any) || parsedData.sentimentLabel || '',
+          sentimentScore: item.sentimentScore ?? parsedData.sentimentScore ?? 0,
           channelType: (() => {
-            const ch = (item.channelType as string) || parsedData.channelType || parsedData.channel || 'CHAT';
-            if (ch === 'WEBRTC') return parsedData.voicePhoneNumber ? 'VOICE' : 'WEBRTC';
-            return ch;
+            const ch = (item.channelType as string) || parsedData.channelType || parsedData.channel || '';
+            if (ch === 'WEBRTC' || ch === 'WEBRTC_API') return 'WEBRTC';
+            if (ch === 'VOICE' || ch === 'INBOUND') return 'VOICE';
+            if (ch === 'CHAT') return 'CHAT';
+            return '';  // unknown/not yet set
           })(),
           driverName:  parsedData.driverName  ?? null,
           driverPhone: parsedData.driverPhone ?? null,
@@ -845,7 +846,9 @@ function AuthenticatedApp() {
   };
 
   // Sentiment Badge Renderer
-  const renderSentimentBadge = (label: string, score: number) => {
+const renderSentimentBadge = (label: string, score: number) => {
+    // Show — when no real sentiment captured yet
+    if (!label || score === 0) return <span style={{ color: '#475569', fontSize: '12px' }}>—</span>;
     const bg =
       label === 'POSITIVE'
         ? '#14532d'
@@ -1361,7 +1364,7 @@ function AuthenticatedApp() {
                     <span>
                       <span style={{ color: '#94a3b8' }}>Truck: </span>
                       <strong style={{ color: '#38bdf8' }}>{activeIncident.assignedTruckId}</strong>
-                      <span style={{ color: '#475569' }}> · ETA {activeIncident.estimatedArrivalMinutes}m</span>
+                      <span style={{ color: '#475569' }}>{activeIncident.estimatedArrivalMinutes > 0 ? ` · ETA ${activeIncident.estimatedArrivalMinutes}m` : ''}</span>
                     </span>
                     {activeIncident.driverName && (
                       <span>
@@ -1735,7 +1738,7 @@ function AuthenticatedApp() {
                       <div style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: '6px', fontWeight: 700 }}>Customer</div>
                       <div style={{ color: '#f8fafc', fontWeight: 700, fontSize: '14px' }}>{activeIncident.customerIdentifier}</div>
                       <div style={{ color: '#94a3b8', fontSize: '12px', marginTop: '3px' }}>
-                        Channel: {activeIncident.channelType === 'VOICE' ? '📞 VOICE' : activeIncident.channelType === 'WEBRTC' ? '🌐 WEBRTC' : '💬 CHAT'}
+                        Channel: {activeIncident.channelType === 'VOICE' ? '📞 VOICE' : activeIncident.channelType === 'WEBRTC' ? '🎙️ WEBRTC' : activeIncident.channelType === 'CHAT' ? '💬 CHAT' : '—'}
                       </div>
                     </div>
                     <div style={{ background: '#0f172a', padding: '12px', borderRadius: '8px' }}>
@@ -1828,7 +1831,7 @@ function AuthenticatedApp() {
                             <div style={{ fontWeight: 700, color: row.incidentStatus === 'ESCALATED_TO_HUMAN' ? '#f87171' : '#38bdf8', fontSize: '12px' }}>
                               {row.incidentStatus}
                             </div>
-                            <div style={{ fontSize: '10px', color: '#475569' }}>{row.channelType === 'VOICE' ? '📞 VOICE' : row.channelType === 'WEBRTC' ? '🌐 WEBRTC' : '💬 CHAT'} | {row.incidentId.slice(0,8)}…</div>
+                            <div style={{ fontSize: '10px', color: '#475569' }}>{row.channelType === 'VOICE' ? '📞 VOICE' : row.channelType === 'WEBRTC' ? '🎙️ WEBRTC' : row.channelType === 'CHAT' ? '💬 CHAT' : '—'} | {row.incidentId.slice(0,8)}…</div>
                           </td>
                           <td style={{ padding: '10px 12px' }}>
                             <div style={{ fontWeight: 600 }}>{row.customerIdentifier}</div>
