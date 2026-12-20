@@ -30,8 +30,8 @@ const RECORD_SELECTION_SET = [
   'GSI3PK', 'GSI3SK', 'GSI1PK',
   'coveredByPolicy', 'dispatchFeeAmount', 'paymentStatus',
   'updatedAt', 'createdAt',
-  'locationGeohash',
 ] as const;
+// locationGeohash is not in RoadAssistRecord AppSync model — read from parsedData only
 
 type PersonaTab = 'CUSTOMER' | 'DRIVER' | 'ADMIN';
 
@@ -207,74 +207,6 @@ function AuthenticatedApp() {
     w.__connectDescription  = incidentDescription || 'None provided';
   }, [geohashInput, customerPhone, carPlate, incidentType, incidentDescription]);
 
-  // ── Persist GPS geohash to SESSION record for WebRTC voice calls ───────────
-  // WebRTC voice contacts carry no widget contact attributes, so the flow
-  // Lambda cannot read locationGeohash from the contact. We write it to
-  // CUST#<id>/SESSION whenever it changes so the Lambda can look it up.
-  // Using a ref to avoid writing the same geohash repeatedly.
-  const lastWrittenGeoRef = React.useRef<string>('');
-  useEffect(() => {
-    if (!customerPhone || customerPhone === 'guest') return;
-    if (!geohashInput || geohashInput === 'thev0z') return;
-    if (geohashInput === lastWrittenGeoRef.current) return;
-    lastWrittenGeoRef.current = geohashInput;
-    const id = customerPhone.replace(/^\+/, '');
-    const phoneDigits = customerPhone.replace(/\D/g, '');
-    const ttlSeconds = Math.floor(Date.now() / 1000) + 7200;
-    const payload = JSON.stringify({ locationGeohash: geohashInput, updatedAt: new Date().toISOString() });
-    // Write directly via AppSync mutation — bypasses model schema validation
-    const APPSYNC_URL = 'https://z4afwy7ze5ec5pukk6gspx3wxi.appsync-api.us-east-1.amazonaws.com/graphql';
-    const APPSYNC_KEY = 'da2-fndv6yeaqjhejl4vmux6lttbwu';
-    fetch(APPSYNC_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
-      body: JSON.stringify({
-        query: `mutation WriteSession($pk:String!,$sk:String!,$data:String!,$exp:Int!){
-          createRoadAssistRecord(input:{PK:$pk,SK:$sk,entityType:"CUSTOMER_SESSION",status:"ACTIVE",data:$data,expiresAt:$exp}){PK}
-        }`,
-        variables: { pk: `CUST#${id}`, sk: 'SESSION', data: payload, exp: ttlSeconds },
-      }),
-    }).then(r => r.json()).then(res => {
-      if (res.errors) {
-        fetch(APPSYNC_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
-          body: JSON.stringify({
-            query: `mutation UpdSession($pk:String!,$sk:String!,$data:String!,$exp:Int!){
-              updateRoadAssistRecord(input:{PK:$pk,SK:$sk,data:$data,expiresAt:$exp}){PK}
-            }`,
-            variables: { pk: `CUST#${id}`, sk: 'SESSION', data: payload, exp: ttlSeconds },
-          }),
-        }).catch(() => {});
-      }
-      // Also write under phone-digits key so Lambda can find it via customerIdentifier
-      if (phoneDigits && phoneDigits !== id && phoneDigits.length >= 7) {
-        fetch(APPSYNC_URL, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
-          body: JSON.stringify({
-            query: `mutation WritePhoneSession($pk:String!,$sk:String!,$data:String!,$exp:Int!){
-              createRoadAssistRecord(input:{PK:$pk,SK:$sk,entityType:"CUSTOMER_SESSION",status:"ACTIVE",data:$data,expiresAt:$exp}){PK}
-            }`,
-            variables: { pk: `CUST#${phoneDigits}`, sk: 'SESSION', data: payload, exp: ttlSeconds },
-          }),
-        }).then(r => r.json()).then(r2 => {
-          if (r2.errors) {
-            fetch(APPSYNC_URL, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-api-key': APPSYNC_KEY },
-              body: JSON.stringify({
-                query: `mutation UpdPhoneSession($pk:String!,$sk:String!,$data:String!,$exp:Int!){
-                  updateRoadAssistRecord(input:{PK:$pk,SK:$sk,data:$data,expiresAt:$exp}){PK}
-                }`,
-                variables: { pk: `CUST#${phoneDigits}`, sk: 'SESSION', data: payload, exp: ttlSeconds },
-              }),
-            }).catch(() => {});
-          }
-        }).catch(() => {});
-      }
-    }).catch(() => {});
-  }, [geohashInput, customerPhone]);
 
   // ─── Fetch All Incidents from Single-Table (Sorted Newest First) ───────────
   const fetchIncidents = useCallback(async () => {
@@ -425,12 +357,19 @@ function AuthenticatedApp() {
         if (updatedActive && (
           updatedActive.incidentStatus !== activeIncident.incidentStatus ||
           updatedActive.locationGeohash !== activeIncident.locationGeohash ||
-          updatedActive.assignedTruckId !== activeIncident.assignedTruckId
+          updatedActive.assignedTruckId !== activeIncident.assignedTruckId ||
+          updatedActive.llmChatSummary !== activeIncident.llmChatSummary ||
+          updatedActive.sentimentLabel !== activeIncident.sentimentLabel ||
+          updatedActive.sentimentScore !== activeIncident.sentimentScore ||
+          updatedActive.carPlate !== activeIncident.carPlate ||
+          updatedActive.incidentType !== activeIncident.incidentType ||
+          updatedActive.channelType !== activeIncident.channelType ||
+          updatedActive.updatedAt !== activeIncident.updatedAt
         )) {
           setActiveIncident(updatedActive);
         }
-      } else if (parsed.length > 0) {
-        setActiveIncident(parsed[0]);
+      } else if (filtered.length > 0) {
+        setActiveIncident(filtered[0]);
       }
     } catch (err: any) {
       console.warn('Error fetching incidents:', err);
@@ -945,8 +884,8 @@ const renderSentimentBadge = (label: string, score: number) => {
           llmChatSummary: item.llmChatSummary || parsedData.llmChatSummary || '',
           sentimentLabel: (item.sentimentLabel as any) || 'NEUTRAL',
           sentimentScore: item.sentimentScore ?? 0,
-          channelType: 'CHAT',
-          updatedAt: parsedData.dispatchTimestamp || item.recordCreatedAt || new Date().toISOString(),
+          channelType: (parsedData.channelType === 'WEBRTC_API' ? 'WEBRTC' : parsedData.channelType || ''),
+          updatedAt: parsedData.dispatchTimestamp || parsedData.updatedAt || item.recordCreatedAt || new Date().toISOString(),
         };
       });
 

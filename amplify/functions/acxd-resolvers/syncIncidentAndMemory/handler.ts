@@ -279,34 +279,6 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   const normalizedPhone = normalizePhone(voicePhoneNumber || rawCustomerPhone);
   const resolvedPhone = normalizedPhone || customerIdentifier;
 
-  // ── SESSION geohash fallback for WebRTC voice calls ───────────────────────
-  if ((safeGeohash === 'LOCATION_REQUIRED' || safeGeohash === 'thev0z' || !safeGeohash) && customerIdentifier) {
-    const sessionKeys: string[] = [customerIdentifier];
-    if (/^\d{8}$/.test(customerIdentifier)) sessionKeys.push(`973${customerIdentifier}`);
-    if (/^973\d{8}$/.test(customerIdentifier)) sessionKeys.push(customerIdentifier.slice(3));
-    if (customerIdentifier.includes('@') && resolvedPhone && resolvedPhone !== customerIdentifier) {
-      sessionKeys.push(resolvedPhone);
-    }
-    for (const key of sessionKeys) {
-      try {
-        const sessionRes = await ddb.send(new GetCommand({
-          TableName: TABLE_NAME,
-          Key: { PK: `CUST#${key}`, SK: 'SESSION' },
-        }));
-        if (sessionRes.Item?.data) {
-          const sd = typeof sessionRes.Item.data === 'string'
-            ? JSON.parse(sessionRes.Item.data) : sessionRes.Item.data;
-          if (sd?.locationGeohash && sd.locationGeohash !== 'thev0z' && sd.locationGeohash !== 'LOCATION_REQUIRED') {
-            safeGeohash = sd.locationGeohash;
-            console.log(`[syncIncidentAndMemory] GPS geohash from SESSION record (key=${key}): ${safeGeohash}`);
-            break;
-          }
-        }
-      } catch (e) {
-        console.warn(`[syncIncidentAndMemory] SESSION lookup failed for key=${key}:`, e);
-      }
-    }
-  }
 
   let safeDescription = normaliseString(incidentDescription, 'None provided');
   if (!safeDescription || safeDescription.trim() === '') {
@@ -461,6 +433,26 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     console.log(`[syncIncidentAndMemory] Created new GUEST profile for ${customerIdentifier}.`);
   }
 
+  // ── 1. Check CONTACT# pointer first (prevents split incidents on mid-call AI tool call) ──
+  let contactPointerItem: any = null;
+  if (contactId) {
+    try {
+      const ptr = await ddb.send(new GetCommand({
+        TableName: TABLE_NAME,
+        Key: { PK: `CONTACT#${contactId}`, SK: 'INCIDENT' },
+      }));
+      if (ptr.Item?.incidentId) {
+        const metaRes = await ddb.send(new GetCommand({
+          TableName: TABLE_NAME,
+          Key: { PK: `INC#${ptr.Item.incidentId}`, SK: 'METADATA' },
+        }));
+        if (metaRes.Item) contactPointerItem = metaRes.Item;
+      }
+    } catch (e) {
+      console.warn('[syncIncidentAndMemory] CONTACT# pointer lookup failed:', e);
+    }
+  }
+
   // Check for existing active incident
   const activeIncQuery = await ddb.send(
     new QueryCommand({
@@ -476,7 +468,8 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
   );
 
   let incidentId: string;
-  const existingItem = activeIncQuery.Items?.[0];
+  // Prefer the pointer item (exact match for this contactId) over GSI result
+  const existingItem = contactPointerItem || activeIncQuery.Items?.[0];
 
   // Reuse an existing incident if:
   // 1. Same vehicle plate (or plate unknown), AND
