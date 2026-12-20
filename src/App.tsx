@@ -30,8 +30,9 @@ const RECORD_SELECTION_SET = [
   'GSI3PK', 'GSI3SK', 'GSI1PK',
   'coveredByPolicy', 'dispatchFeeAmount', 'paymentStatus',
   'updatedAt', 'createdAt',
-  'locationGeohash', 'channelType',
 ] as const;
+// Note: locationGeohash and channelType are NOT in the AppSync schema.
+// They are read from the parsedData (data JSON blob) only.
 
 type PersonaTab = 'CUSTOMER' | 'DRIVER' | 'ADMIN';
 
