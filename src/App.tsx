@@ -4,7 +4,7 @@ import { Amplify } from 'aws-amplify';
 import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react';
 import '@aws-amplify/ui-react/styles.css';
 import { generateClient } from 'aws-amplify/data';
-import { getCurrentUser } from 'aws-amplify/auth';
+import { getCurrentUser, fetchUserAttributes } from 'aws-amplify/auth';
 import type { Schema } from '../amplify/data/resource';
 import ngeohash from 'ngeohash';
 import TruckMap from './components/TruckMap';
@@ -182,13 +182,24 @@ function AuthenticatedApp() {
 
   // ── Seed customerPhone from Cognito signed-in identity on mount ──────────────
   // The widget form uses this as the default identifier passed to syncIncidentAndMemory.
+  // Prefer phone_number attribute; skip anything that looks like an email.
   useEffect(() => {
-    getCurrentUser()
-      .then((u) => {
-        const id = u.signInDetails?.loginId || u.username || '';
-        if (id) setCustomerPhone(id);
+    fetchUserAttributes()
+      .then((attrs) => {
+        const phone = attrs.phone_number || '';
+        if (phone && !phone.includes('@')) {
+          setCustomerPhone(phone);
+        }
       })
-      .catch(() => {}); // not signed in yet — ignore
+      .catch(() => {
+        // Fallback: try loginId but reject if it's an email
+        getCurrentUser()
+          .then((u) => {
+            const id = u.signInDetails?.loginId || u.username || '';
+            if (id && !id.includes('@')) setCustomerPhone(id);
+          })
+          .catch(() => {}); // not signed in yet — ignore
+      });
   }, []);
 
   // ── Auto-fetch real GPS on mount so the Connect widget always gets live coords ─
@@ -283,10 +294,17 @@ function AuthenticatedApp() {
           PK: item.PK,
           SK: item.SK,
           incidentId: incId,
-          customerIdentifier:
-            parsedData.customerIdentifier ||
-            (item.agentCoreActorIdCustomer || '').replace('CUST#', '') ||
-            customerPhone,
+          customerIdentifier: (() => {
+            const candidates = [
+              parsedData.customerPhone,
+              parsedData.customerId,
+              parsedData.customerIdentifier,
+              (item.agentCoreActorIdCustomer || '').replace('CUST#', ''),
+              customerPhone,
+            ];
+            return candidates.find(v => v && !v.includes('@')) ||
+              candidates.find(v => !!v) || '';
+          })(),
           carPlate:
             (item.incidentPlate as string) ||
             parsedData.incidentPlate ||
@@ -872,14 +890,38 @@ const renderSentimentBadge = (label: string, score: number) => {
           PK: item.PK,
           SK: item.SK,
           incidentId: incId,
-          customerIdentifier: parsedData.customerId || parsedData.customerPhone || (item.agentCoreActorIdCustomer || '').replace('CUST#', '') || '',
-          carPlate: parsedData.incidentPlate || parsedData.plateNumber || (item.agentCoreActorIdVehicle || '').replace('VEH#', '') || '',
-          incidentType: parsedData.incidentType || item.incidentType || 'UNKNOWN',
+          customerIdentifier: (() => {
+            const candidates = [
+              item.customerPhone,
+              parsedData.customerPhone,
+              parsedData.customerId,
+              (item.agentCoreActorIdCustomer || '').replace('CUST#', ''),
+            ];
+            return candidates.find(v => v && !v.includes('@')) ||
+              candidates.find(v => !!v) || '';
+          })(),
+          carPlate: (() => {
+            const candidates = [
+              item.carPlate,
+              item.incidentPlate,
+              parsedData.incidentPlate,
+              parsedData.plateNumber,
+              (item.agentCoreActorIdVehicle || '').replace('VEH#', ''),
+            ];
+            return candidates.find(v => v && v !== 'UNKNOWN') || '';
+          })(),
+          incidentType: (() => {
+            const candidates = [
+              item.incidentType,
+              parsedData.incidentType,
+            ];
+            return candidates.find(v => v && v !== 'UNKNOWN') || 'UNKNOWN';
+          })(),
           locationGeohash: parsedData.locationGeohash || '',
           assignedTruckId: parsedData.assignedTruckId || parsedData.candidateTruckId || truckId,
           candidateTruckId: parsedData.candidateTruckId || '',
           estimatedArrivalMinutes: parsedData.estimatedArrivalMinutes ?? 0,
-          incidentStatus: parsedData.incidentStatus || 'INTAKE',
+          incidentStatus: item.status || parsedData.incidentStatus || 'INTAKE',
           geofenceStatus: parsedData.geofenceStatus || '',
           llmChatSummary: item.llmChatSummary || parsedData.llmChatSummary || '',
           sentimentLabel: (item.sentimentLabel as any) || 'NEUTRAL',
