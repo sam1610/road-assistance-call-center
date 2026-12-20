@@ -321,7 +321,12 @@ function AuthenticatedApp() {
         let parsedData: any = {};
         try {
           parsedData =
-            typeof item.data === 'string' ? JSON.parse(item.data) : item.data || {};
+            (() => {
+              // Handle single or double JSON encoding
+              let v = typeof item.data === 'string' ? JSON.parse(item.data) : item.data;
+              if (typeof v === 'string') v = JSON.parse(v); // double-encoded
+              return v || {};
+            })();
         } catch {
           parsedData = {};
         }
@@ -497,7 +502,8 @@ function AuthenticatedApp() {
       results.forEach(item => {
         if (!item?.PK || !item?.data) return;
         try {
-          const blob = typeof item.data === 'string' ? JSON.parse(item.data) : item.data;
+          let blob: any = typeof item.data === 'string' ? JSON.parse(item.data) : item.data;
+          if (typeof blob === 'string') blob = JSON.parse(blob);
           const phone = item.PK.replace('CUST#', '');
           const name = blob.driverName || blob.customerName || blob.name || phone;
           seen.set(phone, name);
@@ -921,7 +927,7 @@ const renderSentimentBadge = (label: string, score: number) => {
 
       const items: EnrichedIncidentRow[] = incidentItems.map((item: any) => {
         let parsedData: any = {};
-        try { parsedData = typeof item.data === 'string' ? JSON.parse(item.data) : item.data || {}; }
+        try { let v: any = typeof item.data === 'string' ? JSON.parse(item.data) : item.data; if (typeof v === 'string') v = JSON.parse(v); parsedData = v || {}; }
         catch {}
         const incId = parsedData.incidentId || item.PK?.replace('INC#', '') || item.PK;
         return {
