@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Amplify } from 'aws-amplify';
 import { Authenticator, useAuthenticator } from '@aws-amplify/ui-react';
@@ -17,6 +17,16 @@ import outputs from '../amplify_outputs.json';
 import './App.css';
 
 Amplify.configure(outputs);
+
+// ── Shared non-email-first phone resolver ────────────────────────────────────
+// Accepts any number of candidate strings, strips CUST# prefix, filters blanks /
+// UNKNOWN / guest, then prefers the first value that is NOT an email address.
+const resolveCustomerPhone = (...candidates: (string | null | undefined)[]): string => {
+  const cleaned = candidates
+    .map((c) => (c || '').replace(/^CUST#/, '').trim())
+    .filter((c) => c && c !== 'UNKNOWN' && c !== 'guest');
+  return cleaned.find((c) => !c.includes('@')) || cleaned[0] || 'UNKNOWN';
+};
 
 const client = generateClient<Schema>({
   authMode: 'apiKey',
@@ -127,6 +137,10 @@ function AuthenticatedApp() {
   const [geohashInput, setGeohashInput] = useState('thev0z');
   const [incidentDescription, setIncidentDescription] = useState('');
   const [activeIncident, setActiveIncident] = useState<EnrichedIncidentRow | null>(null);
+  // Ref mirror of activeIncident — lets fetchIncidents read the latest value
+  // without being listed as a useCallback dependency (avoids the flicker loop).
+  const activeIncidentRef = useRef<EnrichedIncidentRow | null>(null);
+  useEffect(() => { activeIncidentRef.current = activeIncident; }, [activeIncident]);
   // POC: selected customer phone for switching context
   const [selectedCustomer, setSelectedCustomer] = useState<string>('');
   const [customerProfiles, setCustomerProfiles] = useState<{phone: string; name: string}[]>([]);
@@ -294,17 +308,13 @@ function AuthenticatedApp() {
           PK: item.PK,
           SK: item.SK,
           incidentId: incId,
-          customerIdentifier: (() => {
-            const candidates = [
-              parsedData.customerPhone,
-              parsedData.customerId,
-              parsedData.customerIdentifier,
-              (item.agentCoreActorIdCustomer || '').replace('CUST#', ''),
-              customerPhone,
-            ];
-            return candidates.find(v => v && !v.includes('@')) ||
-              candidates.find(v => !!v) || '';
-          })(),
+          customerIdentifier: resolveCustomerPhone(
+            item.customerPhone,
+            parsedData.customerPhone,
+            parsedData.customerIdentifier,
+            parsedData.customerId,
+            item.agentCoreActorIdCustomer,
+          ),
           carPlate:
             (item.incidentPlate as string) ||
             parsedData.incidentPlate ||
@@ -367,32 +377,35 @@ function AuthenticatedApp() {
       );
       setAllIncidents(filtered);
 
-      if (activeIncident) {
-        const updatedActive = parsed.find(
-          (i) => i.incidentId === activeIncident.incidentId
-        );
-        // Only update active incident if data actually changed (prevents flicker)
-        if (updatedActive && (
-          updatedActive.incidentStatus !== activeIncident.incidentStatus ||
-          updatedActive.locationGeohash !== activeIncident.locationGeohash ||
-          updatedActive.assignedTruckId !== activeIncident.assignedTruckId ||
-          updatedActive.llmChatSummary !== activeIncident.llmChatSummary ||
-          updatedActive.sentimentLabel !== activeIncident.sentimentLabel ||
-          updatedActive.sentimentScore !== activeIncident.sentimentScore ||
-          updatedActive.carPlate !== activeIncident.carPlate ||
-          updatedActive.incidentType !== activeIncident.incidentType ||
-          updatedActive.channelType !== activeIncident.channelType ||
-          updatedActive.updatedAt !== activeIncident.updatedAt
-        )) {
-          setActiveIncident(updatedActive);
+      // ── Update activeIncident via functional setter so activeIncident is NOT
+      // a useCallback dependency (removes the flicker / re-subscription loop).
+      setActiveIncident((prev) => {
+        // Use the ref value which is always current without being a dep.
+        const current = prev ?? activeIncidentRef.current;
+        if (current) {
+          const updated = filtered.find((i) => i.incidentId === current.incidentId);
+          if (!updated) return current; // incident disappeared — keep showing it
+          const changed =
+            updated.incidentStatus       !== current.incidentStatus ||
+            updated.locationGeohash      !== current.locationGeohash ||
+            updated.assignedTruckId      !== current.assignedTruckId ||
+            updated.llmChatSummary       !== current.llmChatSummary ||
+            updated.sentimentLabel       !== current.sentimentLabel ||
+            updated.sentimentScore       !== current.sentimentScore ||
+            updated.carPlate             !== current.carPlate ||
+            updated.incidentType         !== current.incidentType ||
+            updated.channelType          !== current.channelType ||
+            updated.updatedAt            !== current.updatedAt ||
+            updated.customerIdentifier   !== current.customerIdentifier;
+          return changed ? updated : current;
         }
-      } else if (filtered.length > 0) {
-        setActiveIncident(filtered[0]);
-      }
+        // No active incident yet — auto-select the newest one.
+        return filtered.length > 0 ? filtered[0] : null;
+      });
     } catch (err: any) {
       console.warn('Error fetching incidents:', err);
     }
-  }, [activeIncident, customerPhone]);
+  }, [customerPhone]);
 
   useEffect(() => {
     fetchIncidents();
@@ -890,16 +903,13 @@ const renderSentimentBadge = (label: string, score: number) => {
           PK: item.PK,
           SK: item.SK,
           incidentId: incId,
-          customerIdentifier: (() => {
-            const candidates = [
-              item.customerPhone,
-              parsedData.customerPhone,
-              parsedData.customerId,
-              (item.agentCoreActorIdCustomer || '').replace('CUST#', ''),
-            ];
-            return candidates.find(v => v && !v.includes('@')) ||
-              candidates.find(v => !!v) || '';
-          })(),
+          customerIdentifier: resolveCustomerPhone(
+            item.customerPhone,
+            parsedData.customerPhone,
+            parsedData.customerIdentifier,
+            parsedData.customerId,
+            item.agentCoreActorIdCustomer,
+          ),
           carPlate: (() => {
             const candidates = [
               item.carPlate,
@@ -1238,7 +1248,7 @@ const renderSentimentBadge = (label: string, score: number) => {
                     const inc = allIncidents.find(i => i.customerIdentifier === e.target.value);
                     setActiveIncident(inc || null);
                   }}
-                  style={{ padding: '7px 12px', borderRadius: '6px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #475569', fontSize: '13px', flex: '1', maxWidth: '300px' }}
+                  style={{ padding: '7px 12px', borderRadius: '6px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #475569', fontSize: '13px', flex: '1', maxWidth: 'min(300px, calc(100vw - 32px))', minWidth: 0, boxSizing: 'border-box' }}
                 >
                   {customerProfiles.length === 0 && (
                     <option value="">Loading customers...</option>
@@ -1419,7 +1429,7 @@ const renderSentimentBadge = (label: string, score: number) => {
                   <select
                     value={selectedDriverTruck}
                     onChange={(e) => { setSelectedDriverTruck(e.target.value); setSelectedMissionId(null); }}
-                    style={{ padding: '7px 12px', borderRadius: '6px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #475569', fontSize: '13px' }}
+                    style={{ padding: '7px 12px', borderRadius: '6px', backgroundColor: '#0f172a', color: 'white', border: '1px solid #475569', fontSize: '13px', maxWidth: 'calc(100vw - 32px)', minWidth: 0, boxSizing: 'border-box' }}
                   >
                     <option value="TRUCK-BHR-01">🚛 TRUCK-BHR-01 — Mahmoud (Flatbed)</option>
                     <option value="TRUCK-BHR-02">🚛 TRUCK-BHR-02 — Ali (Heavy Tow)</option>
@@ -1487,22 +1497,18 @@ const renderSentimentBadge = (label: string, score: number) => {
             {/* ── Missions Drawer + Backdrop — portal so no overflow/stacking context issues ── */}
             {createPortal(
               <>
-                {/* Backdrop */}
+                {/* Backdrop — z-index via CSS class so it clears Connect widget (999999) */}
                 <div
                   onClick={() => setIsMissionsOpen(false)}
+                  className="missions-drawer-backdrop"
                   style={{
-                    position: 'fixed', inset: 0, zIndex: 400,
-                    backgroundColor: 'rgba(0,0,0,0.5)',
                     pointerEvents: isMissionsOpen ? 'all' : 'none',
                     opacity: isMissionsOpen ? 1 : 0,
                     transition: 'opacity 0.2s ease',
                   }}
                 />
-                {/* Left drawer */}
-                <div style={{
-                  position: 'fixed', top: 0, left: 0, bottom: 0, zIndex: 401,
-                  width: '320px', maxWidth: '85vw',
-                  backgroundColor: '#1e293b',
+                {/* Left drawer — z-index via CSS class (1000001), above backdrop */}
+                <div className="missions-drawer" style={{
                   borderRight: '1px solid #334155',
                   display: 'flex', flexDirection: 'column',
                   transform: isMissionsOpen ? 'translateX(0)' : 'translateX(-100%)',
@@ -1589,19 +1595,20 @@ const renderSentimentBadge = (label: string, score: number) => {
             {missionModalRow && createPortal(
               <div
                 onClick={() => setMissionModalRow(null)}
-                style={{
-                  position: 'fixed', inset: 0, zIndex: 1000,
-                  backgroundColor: 'rgba(0,0,0,0.65)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                }}
+                className="mission-modal-backdrop"
               >
                 <div
                   onClick={(e) => e.stopPropagation()}
+                  className="mission-modal-box"
                   style={{
                     backgroundColor: '#1e293b', borderRadius: '12px',
                     border: '1px solid #3b82f6', padding: '24px',
-                    minWidth: '340px', maxWidth: '480px', width: '90vw',
+                    /* minWidth removed — mobile overrides in CSS; desktop keeps natural sizing */
+                    maxWidth: '480px', width: '90vw',
                     color: '#f8fafc', boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
+                    /* Internal scroll so content never pushes off-screen on short displays */
+                    maxHeight: 'calc(100dvh - 48px)',
+                    overflowY: 'auto',
                   }}
                 >
                   {/* Header */}
@@ -1658,6 +1665,9 @@ const renderSentimentBadge = (label: string, score: number) => {
                       }}
                       style={{
                         width: '100%',
+                        maxWidth: '100%',
+                        minWidth: 0,
+                        boxSizing: 'border-box',
                         backgroundColor: '#0f172a',
                         color: '#e2e8f0',
                         border: '1px solid #3b82f6',
@@ -1768,7 +1778,7 @@ const renderSentimentBadge = (label: string, score: number) => {
                     <select
                       value={selectedTruckForDispatch}
                       onChange={(e) => setSelectedTruckForDispatch(e.target.value)}
-                      style={{ padding: '8px 12px', borderRadius: '6px', backgroundColor: '#0f172a', color: '#e2e8f0', border: '1px solid #3b82f6', fontSize: '13px', fontWeight: 600 }}
+                      style={{ padding: '8px 12px', borderRadius: '6px', backgroundColor: '#0f172a', color: '#e2e8f0', border: '1px solid #3b82f6', fontSize: '13px', fontWeight: 600, maxWidth: 'calc(100vw - 32px)', minWidth: 0, boxSizing: 'border-box' }}
                     >
                       <option value="TRUCK-BHR-01">🚛 TRUCK-BHR-01 — Mahmoud (Flatbed)</option>
                       <option value="TRUCK-BHR-02">🚛 TRUCK-BHR-02 — Ali (Heavy Tow)</option>

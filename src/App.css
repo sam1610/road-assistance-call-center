@@ -11,6 +11,12 @@
   color: #f8fafc;
   padding: 12px;
   font-family: system-ui, sans-serif;
+  /*
+   * FIX: Prevent any unconstrained child (long select option, wide table)
+   * from creating horizontal page overflow on mobile.
+   * clip (not hidden) avoids affecting position: sticky inside.
+   */
+  overflow-x: clip;
 }
 
 @media (min-width: 768px) {
@@ -131,6 +137,14 @@
   background-color: #0f172a;
   color: white;
   font-size: 14px;
+  /*
+   * FIX: Native <select> can stretch its containing flex/grid cell beyond the
+   * viewport width on mobile when option text is long.  Capping max-width and
+   * setting min-width: 0 (on the parent flex item) keeps it in-bounds.
+   */
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 /* ── Buttons ─────────────────────────────────────────────── */
@@ -231,6 +245,17 @@
   gap: 14px;
   align-items: center;
   justify-content: space-between;
+  /*
+   * FIX: Without min-width: 0 on a flex container, flex children (selects,
+   * buttons) can overflow the parent and push page width beyond the viewport.
+   */
+  min-width: 0;
+}
+
+/* Every direct flex child of the top bar must also carry min-width: 0 so that
+   a <select> inside a flex child does not force the child wider than available. */
+.driver-top-bar > * {
+  min-width: 0;
 }
 
 .mission-card {
@@ -432,4 +457,94 @@
 body:has([data-amplify-authenticator]) div[id*="amazon-connect"],
 body:has([data-amplify-authenticator]) iframe[src*="connectwidget"] {
   pointer-events: none !important;
+}
+
+/* ── Mobile select overflow fixes ────────────────────────── */
+/*
+ * All inline-styled <select> elements in flex/grid containers need these
+ * constraints on mobile to avoid overflowing viewport width.
+ * We target them generically since most are styled inline in TSX.
+ */
+@media (max-width: 767px) {
+  select {
+    max-width: calc(100vw - 32px); /* 32px = 2 × 16px body padding */
+    min-width: 0;
+    box-sizing: border-box;
+    /* Long option text: let the browser truncate rather than expand the box */
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* Any flex row that contains a select must not stretch past the viewport */
+  .driver-top-bar > div,
+  .customer-top-bar > div {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+}
+
+/* ── Mission Detail Modal — mobile viewport safety ───────── */
+/*
+ * Root causes:
+ *   1. minWidth: 340px on the inner box hard-clips on screens < ~380px.
+ *   2. No max-height / internal scroll causes content to push off-screen on
+ *      short displays.
+ *   3. z-index: 1000 is below the Connect widget (999999) so the modal could
+ *      be covered. We only address 1 & 2 here via CSS because the z-index
+ *      fix for the modal backdrop is applied directly in the TSX (see App.tsx).
+ */
+@media (max-width: 480px) {
+  /*
+   * The modal inner box is an inline-styled div we cannot directly target with
+   * a class. We use the portal backdrop's flex child selector instead.
+   * The backdrop is `position: fixed; display: flex; align-items: center;
+   * justify-content: center` — its first (and only) child is the modal box.
+   */
+  .mission-modal-box {
+    min-width: 0 !important;
+    width: calc(100vw - 32px) !important;
+    max-height: calc(100dvh - 48px) !important;
+    overflow-y: auto !important;
+    /* Keep content accessible above the iOS home indicator */
+    padding-bottom: max(16px, env(safe-area-inset-bottom)) !important;
+  }
+}
+
+/* ── Ensure modals/drawers always clear the Connect widget ── */
+/*
+ * The Connect widget lives at z-index 999999.  Any portal-rendered modal or
+ * drawer that must appear on top needs z-index >= 1000000.
+ * We set this via CSS classes applied in TSX (see mission-modal-backdrop and
+ * missions-drawer classes added in App.tsx).
+ */
+.mission-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000000;
+  background-color: rgba(0, 0, 0, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.missions-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000000;
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+.missions-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 1000001;
+  width: 320px;
+  max-width: 85vw;
+  background-color: #1e293b;
+  overflow-y: auto;
+  /* Smooth slide-in on mobile */
+  box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
 }
