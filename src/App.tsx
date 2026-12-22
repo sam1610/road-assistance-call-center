@@ -198,21 +198,26 @@ function AuthenticatedApp() {
   // The widget form uses this as the default identifier passed to syncIncidentAndMemory.
   // Prefer phone_number attribute; skip anything that looks like an email.
   useEffect(() => {
+    // Read phone from custom:phoneNumber attribute (no SMS verification needed).
+    // Fallback to phone_number (legacy) then loginId.
+    // Reject anything that looks like an email — Connect needs a phone number.
     fetchUserAttributes()
       .then((attrs) => {
-        const phone = attrs.phone_number || '';
+        const phone =
+          (attrs as any)['custom:phoneNumber'] ||
+          attrs.phone_number ||
+          '';
         if (phone && !phone.includes('@')) {
           setCustomerPhone(phone);
         }
       })
       .catch(() => {
-        // Fallback: try loginId but reject if it's an email
         getCurrentUser()
           .then((u) => {
             const id = u.signInDetails?.loginId || u.username || '';
             if (id && !id.includes('@')) setCustomerPhone(id);
           })
-          .catch(() => {}); // not signed in yet — ignore
+          .catch(() => {});
       });
   }, []);
 
