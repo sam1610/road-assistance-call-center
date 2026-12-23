@@ -21,7 +21,7 @@ import { defineAuth } from '@aws-amplify/backend';
 export const auth = defineAuth({
   loginWith: {
     email: true,
-    phone: true, // Required to match existing UserPool UsernameAttributes
+    // phone: true, // Required to match existing UserPool UsernameAttributes
   },
   userAttributes: {
     'custom:phoneNumber': {
