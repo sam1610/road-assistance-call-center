@@ -216,3 +216,7 @@ backend.confirmDispatchAndGeofenceFn.addEnvironment(
 );
 
 export { backend };
+
+// ─── 6. Cognito — email-only OTP, no SMS ─────────────────────────────────────
+// Restrict auto-verified attributes to email so Cognito never triggers SNS/SMS.
+backend.auth.resources.cfnResources.cfnUserPool.autoVerifiedAttributes = ['email'];

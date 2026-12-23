@@ -12,18 +12,16 @@ import { defineAuth } from '@aws-amplify/backend';
  * required because we verify identity via the Connect call itself.
  *
  * Custom user attributes:
- *   - custom:phoneNumber — mutable, E.164 format e.g. +97333787388
+ *   - custom:phoneNumber   — mutable, E.164 format e.g. +97333787388
  *     Read by App.tsx to pre-populate customerPhone state and inject into
  *     the Connect widget as HostedWidget-customerPhone.
- *
- * membershipTier and defaultPlate are NOT stored here — they are queried
- * from DynamoDB or collected during the Connect conversation.
+ *   - custom:membershipTier — mutable string, max 64 characters
+ *   - custom:defaultPlate   — mutable string, max 20 characters
  */
 export const auth = defineAuth({
   loginWith: {
     email: true,
-    // phone is not a login mechanism — no SMS OTP sent by Cognito.
-    // Phone is stored in custom:phoneNumber attribute instead.
+    phone: true, // Required to match existing UserPool UsernameAttributes
   },
   userAttributes: {
     'custom:phoneNumber': {

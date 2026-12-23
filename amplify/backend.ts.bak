@@ -21,7 +21,8 @@ import {
   CfnTrackerConsumer,
 } from 'aws-cdk-lib/aws-location';
 import { geocodeLocation } from './functions/geocodeLocation/resource';
-
+const { cfnUserPool } = backend.auth.resources.cfnResources;
+cfnUserPool.autoVerifiedAttributes = ['email'];
 const backend = defineBackend({
   auth,
   data,

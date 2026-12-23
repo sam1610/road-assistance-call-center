@@ -1889,7 +1889,7 @@ const renderSentimentBadge = (label: string, score: number) => {
 
 export default function App() {
   return (
-    <Authenticator loginMechanisms={['email', 'phone_number']}>
+    <Authenticator loginMechanisms={['email']}>
       <AuthenticatedApp />
     </Authenticator>
   );
