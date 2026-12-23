@@ -1,15 +1,16 @@
 {
   "auth": {
-    "user_pool_id": "us-east-1_jiIdxoZk1",
+    "user_pool_id": "us-east-1_bFWNC4WIi",
     "aws_region": "us-east-1",
-    "user_pool_client_id": "e2u7pudiaj7elurvn8dtflpod",
-    "identity_pool_id": "us-east-1:283dd5e2-2067-4aac-8f60-d746803385cd",
+    "user_pool_client_id": "3onvbvqvmcr36bo4an5tilnrcm",
+    "identity_pool_id": "us-east-1:f6b6188d-7cfb-4ea6-a735-a1502dc3142f",
     "mfa_methods": [],
     "standard_required_attributes": [
       "email"
     ],
     "username_attributes": [
-      "email"
+      "email",
+      "phone_number"
     ],
     "user_verification_types": [
       "email"
