@@ -198,15 +198,10 @@ function AuthenticatedApp() {
   // The widget form uses this as the default identifier passed to syncIncidentAndMemory.
   // Prefer phone_number attribute; skip anything that looks like an email.
   useEffect(() => {
-    // Read phone from custom:phoneNumber attribute (no SMS verification needed).
-    // Fallback to phone_number (legacy) then loginId.
     // Reject anything that looks like an email — Connect needs a phone number.
     fetchUserAttributes()
       .then((attrs) => {
-        const phone =
-          (attrs as any)['custom:phoneNumber'] ||
-          attrs.phone_number ||
-          '';
+        const phone = attrs.phone_number || '';
         if (phone && !phone.includes('@')) {
           setCustomerPhone(phone);
         }
@@ -1889,7 +1884,7 @@ const renderSentimentBadge = (label: string, score: number) => {
 
 export default function App() {
   return (
-    <Authenticator loginMechanisms={['email']}>
+    <Authenticator loginMechanisms={['email', 'phone_number']}>
       <AuthenticatedApp />
     </Authenticator>
   );
