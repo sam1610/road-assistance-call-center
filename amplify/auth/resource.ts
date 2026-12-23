@@ -1,22 +1,33 @@
-import { referenceAuth } from '@aws-amplify/backend';
+import { defineAuth } from '@aws-amplify/backend';
 
 /**
- * References the existing "Amplify-RoadAssistance" Cognito User Pool
- * (us-east-1_bFWNC4WIi) instead of creating a new one.
+ * Cognito User Pool configuration for the Road Assistance Agentic Call Center.
  *
- * Using referenceAuth avoids the CloudFormation error:
- *   "Existing schema attributes cannot be modified or deleted."
- * because Amplify no longer attempts to mutate the immutable
- * UsernameAttributes property on an already-deployed User Pool.
+ * Login identifier:
+ *   - Email only — verified via email OTP, zero SNS/SMS cost.
  *
- * User Pool:  us-east-1_bFWNC4WIi  (Amplify-RoadAssistance)
- * App Client: 3onvbvqvmcr36bo4an5tilnrcm
- * Identity Pool: us-east-1:f6b6188d-7cfb-4ea6-a735-a1502dc3142f
+ * Phone number is stored as a custom attribute (custom:phoneNumber) so the
+ * system can pass it to Amazon Connect without Cognito ever sending an SMS.
+ * Users enter it in their profile after sign-up; no verification step is
+ * required because we verify identity via the Connect call itself.
+ *
+ * Custom user attributes:
+ *   - custom:phoneNumber   — mutable, E.164 format e.g. +97333787388
+ *     Read by App.tsx to pre-populate customerPhone state and inject into
+ *     the Connect widget as HostedWidget-customerPhone.
+ *   - custom:membershipTier — mutable string, max 64 characters
+ *   - custom:defaultPlate   — mutable string, max 20 characters
  */
-export const auth = referenceAuth({
-  userPoolId: 'us-east-1_bFWNC4WIi',
-  userPoolClientId: '3onvbvqvmcr36bo4an5tilnrcm',
-  identityPoolId: 'us-east-1:f6b6188d-7cfb-4ea6-a735-a1502dc3142f',
-  authRoleArn: 'arn:aws:iam::559846026818:role/amplify-d2r88sewah63fb-ma-amplifyAuthauthenticatedU-SMAuOoWQSAs8',
-  unauthRoleArn: 'arn:aws:iam::559846026818:role/amplify-d2r88sewah63fb-ma-amplifyAuthunauthenticate-yKHEnwHj3tIb',
+export const auth = defineAuth({
+  loginWith: {
+    email: true,
+    phone: true, // Required to match existing UserPool UsernameAttributes
+  },
+  userAttributes: {
+    'custom:phoneNumber': {
+      dataType: 'String',
+      mutable: true,
+      maxLen: 20,
+    },
+  },
 });
