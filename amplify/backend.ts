@@ -39,7 +39,11 @@ const backend = defineBackend({
 // autoVerifiedAttributes restricts Cognito to send OTPs via email only.
 // phone stays in loginWith (above) to satisfy the existing pool's immutable
 // UsernameAttributes, but Cognito will never trigger an SNS/SMS send.
-backend.auth.resources.cfnResources.cfnUserPool.autoVerifiedAttributes = ['email'];
+const { cfnUserPool } = backend.auth.resources.cfnResources;
+cfnUserPool.autoVerifiedAttributes = ['email'];
+cfnUserPool.userAttributeUpdateSettings = {
+  attributesRequireVerificationBeforeUpdate: ['email'],
+};
 
 // ─── 1. DynamoDB Streams + TTL ────────────────────────────────────────────────
 // Find the Custom::AmplifyDynamoDBTable resource and configure it in-place.
