@@ -14,8 +14,7 @@
       "phone_number"
     ],
     "user_verification_types": [
-      "email",
-      "phone_number"
+      "email"
     ],
     "groups": [],
     "mfa_configuration": "NONE",
