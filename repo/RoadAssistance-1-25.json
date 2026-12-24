@@ -599,7 +599,7 @@
     {
       "Parameters": {
         "Attributes": {
-          "voicePhoneNumber": "$.CustomerEndpoint.Address",
+          "voicePhoneNumber": "$.Attributes['HostedWidget-customerPhone']",
           "channel": "VOICE"
         },
         "TargetContact": "Current"
