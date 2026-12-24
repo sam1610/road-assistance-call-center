@@ -190,7 +190,9 @@ export const handler: AppSyncResolverHandler<
             ExpressionAttributeValues: {
               ':gsi3pk':    `TRUCK#${truckId}`,
               ':gsi3sk':    `ACTIVE#${invertedTs}#${incidentId}`,
-              ':gsi2pk':    `FLEET#DISPATCHED#${geohash.slice(0, 4)}`,
+              // Use truck's own geohash zone for GSI2PK, not the customer's location.
+              // existingTruckData.locationGeohash is the truck's GPS position.
+              ':gsi2pk':    `FLEET#DISPATCHED#${(existingTruckData.locationGeohash || geohash).slice(0, 4)}`,
               ':dispatched': 'DISPATCHED',
               ':now':        nowIso,
               // Preserve all existing truck GPS fields (currentLat, currentLong,
