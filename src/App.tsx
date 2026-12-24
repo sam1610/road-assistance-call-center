@@ -201,7 +201,12 @@ function AuthenticatedApp() {
     // Reject anything that looks like an email — Connect needs a phone number.
     fetchUserAttributes()
       .then((attrs) => {
-        const phone = attrs.phone_number || '';
+        // Read phone from custom:phoneNumber (no SMS verification needed).
+        // Fall back to phone_number for legacy users who signed up before the migration.
+        const phone =
+          (attrs as any)['custom:phoneNumber'] ||
+          attrs.phone_number ||
+          '';
         if (phone && !phone.includes('@')) {
           setCustomerPhone(phone);
         }
@@ -1884,7 +1889,7 @@ const renderSentimentBadge = (label: string, score: number) => {
 
 export default function App() {
   return (
-    <Authenticator loginMechanisms={['email', 'phone_number']}>
+    <Authenticator loginMechanisms={['email']}>
       <AuthenticatedApp />
     </Authenticator>
   );

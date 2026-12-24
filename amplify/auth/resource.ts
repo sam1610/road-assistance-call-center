@@ -1,30 +1,35 @@
 import { defineAuth } from '@aws-amplify/backend';
 
 /**
- * Cognito User Pool configuration for the Road Assistance Agentic Call Center.
+ * Cognito User Pool — email-only OTP, phone stored as custom attribute.
  *
- * Login identifier:
- *   - Email only — verified via email OTP, zero SNS/SMS cost.
+ * loginWith.phone: true is kept alongside email to match the existing pool's
+ * immutable UsernameAttributes; removing it would cause a CloudFormation error.
  *
- * Phone number is stored as a custom attribute (custom:phoneNumber) so the
- * system can pass it to Amazon Connect without Cognito ever sending an SMS.
- * Users enter it in their profile after sign-up; no verification step is
- * required because we verify identity via the Connect call itself.
+ * Phone numbers are collected in custom:phoneNumber (no SMS verification cost)
+ * and passed to Amazon Connect for call routing.
  *
- * Custom user attributes:
- *   - custom:phoneNumber   — mutable, E.164 format e.g. +97333787388
- *     Read by App.tsx to pre-populate customerPhone state and inject into
- *     the Connect widget as HostedWidget-customerPhone.
- *   - custom:membershipTier — mutable string, max 64 characters
- *   - custom:defaultPlate   — mutable string, max 20 characters
+ * custom:phoneNumber — mutable, E.164 format, max 20 chars
+ * custom:membershipTier — mutable string, max 64 chars
+ * custom:defaultPlate   — mutable string, max 20 chars
  */
 export const auth = defineAuth({
   loginWith: {
     email: true,
-    // phone: true, // Required to match existing UserPool UsernameAttributes
+    phone: true, // must match existing pool UsernameAttributes — do not remove
   },
   userAttributes: {
     'custom:phoneNumber': {
+      dataType: 'String',
+      mutable: true,
+      maxLen: 20,
+    },
+    'custom:membershipTier': {
+      dataType: 'String',
+      mutable: true,
+      maxLen: 64,
+    },
+    'custom:defaultPlate': {
       dataType: 'String',
       mutable: true,
       maxLen: 20,
