@@ -772,6 +772,24 @@ function AuthenticatedApp() {
       const targetTruck = newTruckId || row.assignedTruckId;
       const nowIso = new Date().toISOString();
 
+      // When dispatching a NEW truck, fetch its driver details from the STATUS record
+      let resolvedDriverName  = row.driverName;
+      let resolvedDriverPhone = row.driverPhone;
+      if (newTruckId && newTruckId !== row.assignedTruckId) {
+        try {
+          const truckRec = await (client.models.RoadAssistRecord as any).get(
+            { PK: `TRUCK#${newTruckId}`, SK: 'STATUS' },
+            { authMode: 'apiKey', selectionSet: ['PK', 'SK', 'data'] }
+          );
+          if (truckRec.data?.data) {
+            const td = typeof truckRec.data.data === 'string'
+              ? JSON.parse(truckRec.data.data) : truckRec.data.data;
+            resolvedDriverName  = td.driverName  || null;
+            resolvedDriverPhone = td.driverPhone || null;
+          }
+        } catch { /* non-fatal — driver details stay as-is */ }
+      }
+
       await client.models.RoadAssistRecord.update(
         {
           PK: `INC#${row.incidentId}`,
@@ -796,8 +814,8 @@ function AuthenticatedApp() {
             dispatchTimestamp: nowIso,
             estimatedArrivalMinutes: row.estimatedArrivalMinutes,
             llmChatSummary:    row.llmChatSummary,
-            driverName:        row.driverName,
-            driverPhone:       row.driverPhone,
+            driverName:        resolvedDriverName,
+            driverPhone:       resolvedDriverPhone,
           }),
         },
         { authMode: 'apiKey' }
@@ -1280,6 +1298,7 @@ const renderSentimentBadge = (label: string, score: number) => {
                   customerLat={lat}
                   customerLng={lng}
                   refreshKey={mapRefreshKey}
+                  highlightedTruckId={activeIncident?.assignedTruckId !== 'UNASSIGNED' ? activeIncident?.assignedTruckId : undefined}
                   onLocate={(newLat, newLng) => {
                     setLat(newLat);
                     setLng(newLng);

@@ -36,6 +36,7 @@ interface TruckMapProps {
   customerLng?: number;
   customerLabel?: string;    // shown above the customer car icon
   customerIncidentId?: string; // used to detect mission switch even when coords are equal
+  highlightedTruckId?: string; // when set, that truck's marker gets an orange pulse ring
   onLocate?: (lat: number, lng: number) => void;
   refreshKey?: number;
   disableGpsWatch?: boolean;
@@ -60,11 +61,14 @@ async function signRequest(signer: SignatureV4, url: string): Promise<maplibregl
 }
 
 // ── Truck marker SVG ───────────────────────────────────────────────────────────
-function makeTruckMarkerEl(status: string): HTMLDivElement {
+function makeTruckMarkerEl(status: string, isHighlighted = false): HTMLDivElement {
   const colour = status === 'AVAILABLE' ? '#22c55e' : status === 'DISPATCHED' ? '#FF9900' : '#94a3b8'; // Amazon Orange for dispatched
   const wrapper = document.createElement('div');
   wrapper.title = status;
-  wrapper.style.cssText = 'pointer-events:auto;cursor:grab;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));width:44px;height:28px;';
+  const highlightCss = isHighlighted
+    ? 'outline:3px solid #F97316;outline-offset:3px;border-radius:4px;animation:truckPulse 1.4s ease-in-out infinite;'
+    : '';
+  wrapper.style.cssText = `pointer-events:auto;cursor:grab;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45));width:44px;height:28px;${highlightCss}`;
   wrapper.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="44" height="28" viewBox="0 0 44 28" style="pointer-events:none;display:block;">
     <rect x="10" y="6"  width="24" height="14" rx="2" fill="${colour}"/>
     <rect x="30" y="8"  width="10" height="10" rx="2" fill="${colour}"/>
@@ -185,6 +189,10 @@ function ensureCustomerPinCSS() {
   const s = document.createElement('style');
   s.id = 'cust-pin-css';
   s.textContent = `
+    @keyframes truckPulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(249,115,22,0.7); }
+      50%      { box-shadow: 0 0 0 8px rgba(249,115,22,0); }
+    }
     @keyframes custPulse {
       0%   { box-shadow: 0 0 0 0    rgba(56,189,248,0.8); }
       70%  { box-shadow: 0 0 0 14px rgba(56,189,248,0);   }
@@ -219,7 +227,7 @@ function makeCustomerMarkerEl(label: string): HTMLDivElement {
   return wrapper;
 }
 
-export default function TruckMap({ className, customerLat, customerLng, customerLabel, customerIncidentId, onLocate, refreshKey = 0, disableGpsWatch = false }: TruckMapProps) {
+export default function TruckMap({ className, customerLat, customerLng, customerLabel, customerIncidentId, onLocate, refreshKey = 0, highlightedTruckId, disableGpsWatch = false }: TruckMapProps) {
   const containerRef      = useRef<HTMLDivElement>(null);
   const mapRef            = useRef<maplibregl.Map | null>(null);
   const markersRef        = useRef<Map<string, maplibregl.Marker>>(new Map());
@@ -354,7 +362,7 @@ export default function TruckMap({ className, customerLat, customerLng, customer
         }
       }
       if (!markersRef.current.has(truckId)) {
-        const el = makeTruckMarkerEl(operationalStatus);
+        const el = makeTruckMarkerEl(operationalStatus, truckId === highlightedTruckId);
         el.title = operationalStatus;
         const popupHtml = (lat: number, lng: number) =>
           `<div style="font-family:system-ui;font-size:12px;line-height:1.7;min-width:160px">
