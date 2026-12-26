@@ -266,7 +266,8 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     'fuel': 'OTHER', 'out of fuel': 'OTHER', 'petrol': 'OTHER',
   };
   let rawIncidentType = normaliseString(incidentType, 'UNKNOWN');
-  if (rawIncidentType === 'UNKNOWN' || rawIncidentType === 'OTHER') {
+  // Only infer from keywords when truly unknown — never override an explicit customer selection like 'OTHER'
+  if (rawIncidentType === 'UNKNOWN') {
     const descLower = (incidentDescription || '').toLowerCase();
     for (const [keyword, mapped] of Object.entries(INCIDENT_KEYWORDS)) {
       if (descLower.includes(keyword)) { rawIncidentType = mapped; break; }
@@ -568,6 +569,8 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
             customerPhone:       finalCustomerPhone,
             languagePreference:  safeLanguage,
             channelType:         resolvedChannelType,
+            incidentType:        safeIncidentType,
+            incidentDescription: safeDescription,
             incidentPlate:       safePlateNumber,
             locationGeohash:     safeGeohash,
             initialContactId:    contactId,

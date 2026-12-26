@@ -64,6 +64,7 @@ interface EnrichedIncidentRow {
   channelType: string;
   driverName: string | null;
   driverPhone: string | null;
+  incidentDescription: string;
   updatedAt: string;
 }
 
@@ -362,6 +363,7 @@ function AuthenticatedApp() {
           })(),
           driverName:  parsedData.driverName  ?? null,
           driverPhone: parsedData.driverPhone ?? null,
+          incidentDescription: (item.incidentDescription as string) || parsedData.incidentDescription || '',
           updatedAt:
             parsedData.dispatchTimestamp ||
             parsedData.updatedAt ||
@@ -960,6 +962,9 @@ const renderSentimentBadge = (label: string, score: number) => {
           sentimentLabel: (item.sentimentLabel as any) || 'NEUTRAL',
           sentimentScore: item.sentimentScore ?? 0,
           channelType: (parsedData.channelType === 'WEBRTC_API' ? 'WEBRTC' : parsedData.channelType || ''),
+          driverName:  parsedData.driverName  ?? null,
+          driverPhone: parsedData.driverPhone ?? null,
+          incidentDescription: (item.incidentDescription as string) || parsedData.incidentDescription || '',
           updatedAt: parsedData.dispatchTimestamp || parsedData.updatedAt || item.recordCreatedAt || new Date().toISOString(),
         };
       });
@@ -1379,6 +1384,13 @@ const renderSentimentBadge = (label: string, score: number) => {
                   <span style={{ color: '#38bdf8' }}>{activeIncident.carPlate}</span>
                   <code style={{ color: '#4ade80', fontSize: '11px', backgroundColor: '#0f172a', padding: '1px 6px', borderRadius: '4px' }}>{activeIncident.locationGeohash}</code>
                 </div>
+                {/* Row 2b: description — always shown when available, essential when type is OTHER */}
+                {activeIncident.llmChatSummary && activeIncident.llmChatSummary !== 'AI Agent triage in progress...' ? null : null /* summary replaces description when available */}
+                {activeIncident.incidentDescription && (
+                  <div style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic', paddingLeft: '2px' }}>
+                    "{activeIncident.incidentDescription}"
+                  </div>
+                )}
                 {/* Row 3: truck · driver · phone */}
                 {activeIncident.assignedTruckId !== 'UNASSIGNED' && (
                   <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', fontSize: '13px', paddingTop: '6px', borderTop: '1px solid #1e293b' }}>
