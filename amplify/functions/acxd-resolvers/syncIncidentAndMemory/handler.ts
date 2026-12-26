@@ -265,8 +265,27 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     'belt': 'ENGINE_OVERHEAT', 'cut belt': 'ENGINE_OVERHEAT',
     'fuel': 'OTHER', 'out of fuel': 'OTHER', 'petrol': 'OTHER',
   };
-  let rawIncidentType = normaliseString(incidentType, 'UNKNOWN');
-  // Only infer from keywords when truly unknown — never override an explicit customer selection like 'OTHER'
+  // Map View display labels → enum values (the View sends "Flat Tire" not "FLAT_TIRE")
+  const LABEL_TO_ENUM: Record<string, string> = {
+    'flat tire':     'FLAT_TIRE',
+    'flat tyre':     'FLAT_TIRE',
+    'dead battery':  'DEAD_BATTERY',
+    'engine problem':'ENGINE_OVERHEAT',
+    'engine':        'ENGINE_OVERHEAT',
+    'locked out':    'LOCKED_OUT',
+    'lock out':      'LOCKED_OUT',
+    'accident':      'ACCIDENT',
+    'need tow':      'TOW_NEEDED',
+    'tow':           'TOW_NEEDED',
+    'other':         'OTHER',
+  };
+
+  const rawNorm = normaliseString(incidentType, 'UNKNOWN');
+  // If it looks like a display label (contains space or is mixed-case), map it to enum
+  const lowerRaw = rawNorm.toLowerCase().trim();
+  let rawIncidentType = LABEL_TO_ENUM[lowerRaw] || rawNorm;
+
+  // Only infer from keywords when truly unknown — never override an explicit customer selection
   if (rawIncidentType === 'UNKNOWN') {
     const descLower = (incidentDescription || '').toLowerCase();
     for (const [keyword, mapped] of Object.entries(INCIDENT_KEYWORDS)) {
