@@ -16,8 +16,8 @@ const OPEN_TILES_STYLE       = 'https://tiles.openfreemap.org/styles/liberty';
 const DEFAULT_CENTER: [number, number] = [50.586, 26.2285]; // Bahrain
 const DEFAULT_ZOOM           = 11;
 const POLL_INTERVAL_MS       = 15_000;
-const APPSYNC_URL = 'https://z4afwy7ze5ec5pukk6gspx3wxi.appsync-api.us-east-1.amazonaws.com/graphql';
-const APPSYNC_KEY = 'da2-fndv6yeaqjhejl4vmux6lttbwu';
+const APPSYNC_URL = import.meta.env.VITE_APPSYNC_URL ?? 'https://e7mrvf2wajb4padwmklskzupja.appsync-api.us-east-1.amazonaws.com/graphql';
+const APPSYNC_KEY = import.meta.env.VITE_APPSYNC_KEY ?? 'da2-lqi2v4uixzcydaqdzbx64emxta';
 const BAHRAIN_GEOHASH_PREFIXES = ['thev', 'theu', 'theg', 'thes'];
 const FLEET_STATUSES           = ['AVAILABLE', 'DISPATCHED', 'OFFLINE'];
 
