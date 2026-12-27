@@ -1382,7 +1382,9 @@ const renderSentimentBadge = (label: string, score: number) => {
                 </div>
                 {/* Row 2: incident type · plate · location */}
                 <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', fontSize: '13px' }}>
-                  <span style={{ color: '#e2e8f0', fontWeight: 600 }}>{activeIncident.incidentType.replace(/_/g,' ')}</span>
+                  <span style={{ color: '#e2e8f0', fontWeight: 600 }}>
+                    {activeIncident.incidentType === 'UNKNOWN' ? 'Other / Not specified' : activeIncident.incidentType.replace(/_/g,' ')}
+                  </span>
                   <span style={{ color: '#38bdf8' }}>{activeIncident.carPlate}</span>
                   <code style={{ color: '#4ade80', fontSize: '11px', backgroundColor: '#0f172a', padding: '1px 6px', borderRadius: '4px' }}>{activeIncident.locationGeohash}</code>
                 </div>
