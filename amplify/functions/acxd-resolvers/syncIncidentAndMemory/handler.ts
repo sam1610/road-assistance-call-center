@@ -267,7 +267,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     'oil leak': 'OTHER', 'oil leaking': 'OTHER', 'oil': 'OTHER',
     'noise': 'OTHER', 'strange noise': 'OTHER', 'weird noise': 'OTHER',
     'smoke': 'OTHER', 'overheating': 'ENGINE_OVERHEAT', 'overheat': 'ENGINE_OVERHEAT',
-    'stall': 'OTHER', 'stalled': 'OTHER', 'won't start': 'DEAD_BATTERY', 'wont start': 'DEAD_BATTERY',
+    'stall': 'OTHER', 'stalled': 'OTHER', 'won t start': 'DEAD_BATTERY', 'wont start': 'DEAD_BATTERY',
   };
   // Map View display labels → enum values (the View sends "Flat Tire" not "FLAT_TIRE")
   const LABEL_TO_ENUM: Record<string, string> = {
