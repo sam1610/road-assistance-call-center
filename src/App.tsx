@@ -457,7 +457,7 @@ function AuthenticatedApp() {
       }
     });
     // Enrich with CUSTOMER_PROFILE names
-    const APPSYNC_URL = 'https://z4afwy7ze5ec5pukk6gspx3wxi.appsync-api.us-east-1.amazonaws.com/graphql';
+    const APPSYNC_URL = import.meta.env.VITE_APPSYNC_URL ?? 'https://e7mrvf2wajb4padwmklskzupja.appsync-api.us-east-1.amazonaws.com/graphql';
     const APPSYNC_KEY = import.meta.env.VITE_APPSYNC_KEY ?? 'da2-lqi2v4uixzcydaqdzbx64emxta';
     const pks = Array.from(seen.keys()).map(p => `CUST#${p}`);
     // Fetch profiles for all these customers in parallel
