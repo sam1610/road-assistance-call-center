@@ -305,6 +305,11 @@ export default function TruckMap({ className, customerLat, customerLng, customer
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [refreshTrucks, refreshKey]);
 
+  // Reset fly flag when refreshKey changes so the locate button triggers a fly-to
+  useEffect(() => {
+    hasFlewRef.current = false;
+  }, [refreshKey]);
+
   const lastPlottedRef = useRef<{ lat: number; lng: number; id: string } | null>(null);
 
   // ── 2b. Plot customer car icon when mission card is selected ──────────────
@@ -333,9 +338,8 @@ export default function TruckMap({ className, customerLat, customerLng, customer
       .setPopup(new maplibregl.Popup({ offset: 10, closeButton: false }).setHTML(popupHtml))
       .addTo(map);
 
-    // Fly to the customer — preserve current zoom if already zoomed in
-    const currentZoom = map.getZoom();
-    map.flyTo({ center: lngLat, zoom: currentZoom < 11 ? 13 : currentZoom, duration: 800 });
+    // Do NOT flyTo here — this fires on every GPS tick and fights the user's zoom.
+    // Zoom happens only on first GPS fix (hasFlewRef below) or on explicit refreshKey bump.
   }, [customerLat, customerLng, customerIncidentId, customerLabel, mapReady]);
 
   // ── 3. Truck markers ──────────────────────────────────────────────────────
@@ -395,6 +399,7 @@ export default function TruckMap({ className, customerLat, customerLng, customer
 
     // Reset so a fresh mount (tab re-activation) flies once to current position
     hasFlewRef.current = false;
+    // Also reset when refreshKey bumps (user clicked the locate button)
 
     const onPosition = (pos: GeolocationPosition) => {
       const lat = pos.coords.latitude;
