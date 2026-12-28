@@ -537,6 +537,12 @@
           }
         },
         "dynamicMetadata": {}
+      },
+      "2bc6e543-5bd2-49ba-83de-3332985ba05c": {
+        "position": {
+          "x": 2500,
+          "y": -1200
+        }
       }
     },
     "Annotations": [
@@ -1326,7 +1332,8 @@
           "sentimentLabel": "$.Attributes.sentimentLabel",
           "llmChatSummary": "$.Attributes.llmChatSummary",
           "incidentType": "$.Attributes.incidentType",
-          "incidentDescription": "$.Attributes.incidentDescription"
+          "incidentDescription": "$.Attributes.incidentDescription",
+          "languagePreference": "$.Attributes.languagePreference"
         },
         "TargetContact": "Current"
       },
@@ -1354,6 +1361,25 @@
       },
       "Identifier": "aa00bb11-cc22-dd33-ee44-ff5566778899",
       "Type": "InvokeLambdaFunction",
+      "Transitions": {
+        "NextAction": "2bc6e543-5bd2-49ba-83de-3332985ba05c",
+        "Errors": [
+          {
+            "NextAction": "2bc6e543-5bd2-49ba-83de-3332985ba05c",
+            "ErrorType": "NoMatchingError"
+          }
+        ]
+      }
+    },
+    {
+      "Parameters": {
+        "Attributes": {
+          "languagePreference": "$.External.languagePreference"
+        },
+        "TargetContact": "Current"
+      },
+      "Identifier": "2bc6e543-5bd2-49ba-83de-3332985ba05c",
+      "Type": "UpdateContactAttributes",
       "Transitions": {
         "NextAction": "bb11cc22-dd33-ee44-ff55-aa6677889900",
         "Errors": [
