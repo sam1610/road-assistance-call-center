@@ -144,7 +144,8 @@ const schema = a.schema({
       customerIdentifier: a.string().required(),
       customerPhone: a.string(),    
       voicePhoneNumber:a.string(),   
-      languagePreference: a.string(), 
+      languagePreference: a.string(),
+      customerName: a.string(),      // AI-collected name from Step 2 of voice workflow
       plateNumber: a.string(),
       incidentType: a.string(),
       incidentDescription: a.string(),

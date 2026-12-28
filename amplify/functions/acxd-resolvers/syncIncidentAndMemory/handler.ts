@@ -134,7 +134,14 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     incidentType,
     incidentDescription,
     locationGeohash,
+    customerName: rawCustomerName,
   } = args;
+
+  // Normalize AI-collected customer name: reject placeholders
+  const GUEST_VALUES = new Set(['', 'guest', 'unknown', 'none', 'undefined', 'n/a']);
+  const collectedName = (rawCustomerName && !GUEST_VALUES.has(String(rawCustomerName).trim().toLowerCase()))
+    ? String(rawCustomerName).trim()
+    : null;
 
   // Resolve customerIdentifier
   const rawId = (rawCustomerIdentifier && String(rawCustomerIdentifier).trim())
@@ -359,6 +366,23 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
     finalCustomerPhone = profileData.customerPhone || resolvedPhone;
     customerName = profileData.driverName || profileData.customerName || 'Guest';
 
+    // If the AI collected a real name but the profile has 'Guest', update it
+    if (collectedName && (!profileData.customerName || profileData.customerName === 'Guest')) {
+      customerName = collectedName;
+      try {
+        const { UpdateCommand: UC2 } = await import('@aws-sdk/lib-dynamodb');
+        const updatedBlob = { ...profileData, customerName: collectedName, updatedAt: nowIso };
+        await ddb.send(new UC2({
+          TableName: TABLE_NAME,
+          Key: { PK: `CUST#${customerIdentifier}`, SK: 'PROFILE' },
+          UpdateExpression: 'SET #data = :d, updatedAt = :ts',
+          ExpressionAttributeNames: { '#data': 'data' },
+          ExpressionAttributeValues: { ':d': JSON.stringify(updatedBlob), ':ts': nowIso },
+        }));
+        console.log(`[syncIncidentAndMemory] Updated GUEST profile customerName="${collectedName}" for ${customerIdentifier}`);
+      } catch (e) { console.warn('[syncIncidentAndMemory] Profile name update failed:', e); }
+    }
+
     const registeredCars: string[] = Array.isArray(profileData.cars) ? profileData.cars : [];
 
     if (registeredCars.includes(safePlateNumber)) {
@@ -446,6 +470,7 @@ export const handler = async (event: any): Promise<IncidentMemoryContext> => {
           agentCoreActorIdCustomer: `CUST#${customerIdentifier}`,
           data: JSON.stringify({
             customerPhone: finalCustomerPhone,
+            customerName:  collectedName || 'Guest',
             membershipTier: 'GUEST',
             cars: [],
             enrolledAt: nowIso,
