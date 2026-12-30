@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { MicCheck } from './MicCheck';
+import { useMicrophoneCheck } from '../hooks/useMicrophoneCheck';
 
 /**
  * RoadAssistWidget — Custom launcher for Amazon Connect Communications Widget
@@ -22,6 +24,7 @@ interface RoadAssistWidgetProps {
   customerPhone:     string;
   customerPlate?:    string;
   locationGeohash?:  string;
+  lang?: 'en' | 'ar';
 }
 
 // ── CSS: animations + hide the native Connect FAB ────────────────────────────
@@ -72,6 +75,7 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
   customerPhone,
   customerPlate   = 'BHR-1001',
   locationGeohash = 'thev0z',
+  lang = 'en',
 }) => {
   const [open, setOpen]             = useState(false);
   const [view, setView]             = useState<PanelView>('welcome');
@@ -79,6 +83,8 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
   const [callSeconds, setCallSeconds] = useState(0);
   const callTimerRef                = useRef<ReturnType<typeof setInterval> | null>(null);
   const panelRef                    = useRef<HTMLDivElement>(null);
+  const { micStatus, micMessages, levelPct, isTesting,
+          checkMic, testMic, resetMic }  = useMicrophoneCheck();
   const pollRef                     = useRef<ReturnType<typeof setInterval>>(undefined);
 
   // ── Inject CSS once ───────────────────────────────────────────────────────
@@ -216,7 +222,19 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
     onStartChat();  // runs ACXD pipeline for admin dashboard
   }, [customerPhone, customerPlate, locationGeohash, onStartChat]);
 
-  const handleStartCall = useCallback(() => {
+  const handleStartCall = useCallback(async () => {
+    // Gate on mic check — run check if not already ready
+    if (micStatus !== 'ready') {
+      const ok = await checkMic();
+      if (!ok) {
+        // Show welcome panel with mic error — don't start call
+        setView('welcome');
+        setOpen(true);
+        return;
+      }
+    }
+    // Mic is ready and test stream was already released by checkMic.
+    // Now safe to start the Connect WebRTC call.
     ac('contactAttributes', {
       customerIdentifier: customerPhone,
       plateNumber:        customerPlate,
@@ -229,7 +247,7 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
     setCallSeconds(0);
     callTimerRef.current = setInterval(() => setCallSeconds(s => s + 1), 1000);
     onStartCall();
-  }, [customerPhone, customerPlate, locationGeohash, onStartCall]);
+  }, [micStatus, checkMic, customerPhone, customerPlate, locationGeohash, onStartCall]);
 
   const handleHangUp = useCallback(() => {
     ac('close');
@@ -246,8 +264,9 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
 
   const handleReset = useCallback(() => {
     setView('welcome');
+    resetMic();
     ac('close');
-  }, []);
+  }, [resetMic]);
 
   // ── Derived ───────────────────────────────────────────────────────────────
   const isActive = chatConnected || callStatus === 'active';
@@ -489,14 +508,19 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
                   <button
                     onClick={handleStartCall}
                     style={{
-                      background:'transparent', color:'#e2e8f0',
-                      border:'2px solid #334155', padding:'13px 8px',
+                      background: micStatus === 'ready' ? 'rgba(22,163,74,0.15)' : 'transparent',
+                      color: micStatus === 'denied' || micStatus === 'no-device' || micStatus === 'in-app-browser'
+                        ? '#f87171' : '#e2e8f0',
+                      border: `2px solid ${micStatus === 'ready' ? '#16a34a' : micStatus === 'denied' ? '#f87171' : '#334155'}`,
+                      padding:'13px 8px',
                       borderRadius:12, cursor:'pointer', fontWeight:700, fontSize:'14px',
                       display:'flex', flexDirection:'column', alignItems:'center', gap:5,
                     }}
                   >
-                    <span style={{ fontSize:20 }}>📞</span>
-                    Start Call
+                    <span style={{ fontSize:20 }}>
+                      {micStatus === 'ready' ? '✅' : micStatus === 'denied' ? '🚫' : '📞'}
+                    </span>
+                    {micStatus === 'checking' ? (lang === 'en' ? 'Checking…' : 'جارٍ الفحص') : lang === 'en' ? 'Start Call' : 'بدء المكالمة'}
                   </button>
                 </div>
 
@@ -563,6 +587,22 @@ export const RoadAssistWidget: React.FC<RoadAssistWidgetProps> = ({
                     ))}
                   </div>
                 </div>
+
+                {/* Microphone status panel — only shown when call was attempted */}
+                {micStatus !== 'idle' && (
+                  <div style={{ marginTop: 12 }}>
+                    <MicCheck
+                      status={micStatus}
+                      messages={micMessages}
+                      levelPct={levelPct}
+                      isTesting={isTesting}
+                      lang={lang}
+                      onTest={testMic}
+                      onRetry={checkMic}
+                      onUseChat={() => { resetMic(); handleStartChat(); }}
+                    />
+                  </div>
+                )}
 
                 {/* Active incident pill */}
                 {activeIncidentStatus && (
